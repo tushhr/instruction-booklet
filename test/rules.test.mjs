@@ -1,0 +1,12 @@
+import { templatize, fill } from '../src/rules.js';
+import assert from 'node:assert/strict';
+const classic6 = 'Place a digit from 1 to 6 into each empty cell in the grid so that each digit appears exactly once in each row, column and 2x3 outlined box.';
+const t = templatize(classic6, '6x6');
+assert.equal(t, 'Place a digit from 1 to {n} into each empty cell in the grid so that each digit appears exactly once in each row, column and {box} outlined box.');
+assert.equal(fill(t, ['9x9']).text, 'Place a digit from 1 to 9 into each empty cell in the grid so that each digit appears exactly once in each row, column and 3x3 outlined box.');
+const m = fill(t, ['6x6', '9x9']);
+assert.equal(m.text, 'Place a digit from 1 to N into each empty cell in the grid so that each digit appears exactly once in each row, column and outlined box.');
+assert.equal(m.note, 'N is 6 in 6x6 and 9 in 9x9; boxes are 2x3 in 6x6 and 3x3 in 9x9.');
+assert.equal(templatize('Shade some cells of the 6x6 grid.', '6x6'), 'Shade some cells of the {size} grid.');
+assert.equal(fill('No placeholders.', ['5x5', '7x7']).note, '');
+console.log('rules ok');
