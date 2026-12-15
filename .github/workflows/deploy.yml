@@ -1,0 +1,56 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Ek time pe ek hi deployment; chal rahe deploy ko beech mein cancel nahi karte
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Tests fail hue to deploy nahi hoga
+      - name: Rules tests
+        run: node test/rules.test.mjs
+      - name: Link codec tests
+        run: node test/codec.test.mjs
+
+      # Sirf site ki files publish karo (tests, .github, .claude nahi)
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp -R index.html edit.html .nojekyll css src assets _site/
+          [ -f LICENSE ] && cp LICENSE _site/ || true
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
