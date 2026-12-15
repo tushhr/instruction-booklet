@@ -2,7 +2,7 @@
 
 Make puzzle and sudoku contest instruction booklets (IBs) in the browser and share them as a link.
 
-**Open the editor:** <https://tushhr.github.io/instruction-booklet/edit.html>
+**Open the editor:** <https://tushhr.github.io/instruction-booklet/edit>
 
 The whole booklet lives in the link. Nothing is uploaded or stored anywhere: anyone with the link sees the booklet.
 
@@ -21,7 +21,7 @@ opening the editor again lets you continue it.
 
 | Link | What it shows |
 | --- | --- |
-| `index.html#d=…` | **View:** the booklet as pages, for reading online. |
+| `…/instruction-booklet/#d=…` | **View:** the booklet as pages, for reading online. |
 | `…&mode=print` | **Download:** print layout with solutions at the end, and a **Print / Save as PDF** button. |
 | `…&embed=1` | **Embed:** no top bar, for putting the booklet inside another page (e.g. a contest page). |
 
@@ -40,7 +40,7 @@ add something of your own (an extra front page, logos), since the layout can shi
 python3 -m http.server 8768
 ```
 
-Then open <http://localhost:8768/edit.html>.
+Then open <http://localhost:8768/>.
 
 ## License
 

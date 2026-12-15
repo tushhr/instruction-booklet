@@ -1,4 +1,4 @@
-// Viewer: index.html#d=<data>&mode=view|print&s=<section>&embed=1&get=pdf|docx
+// Viewer: /#d=<data> (index.html)&mode=view|print&s=<section>&embed=1&get=pdf|docx
 
 import { decode, readHash, hashOf } from './codec.js';
 import { build } from './derive.js';
@@ -61,7 +61,7 @@ async function show() {
   applyMode(h);
   if (!h.d) {
     $('booklet').hidden = true;
-    setStatus('No booklet in this link. Make one with the editor (edit.html).');
+    setStatus('No booklet in this link. Make one with the editor.');
     return;
   }
   if (h.d !== lastData) {

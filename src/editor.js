@@ -727,7 +727,7 @@ function messages(err, warns) {
 }
 
 const mode = () => $('right').querySelector('[data-mode="print"]').getAttribute('aria-pressed') === 'true' ? 'print' : 'view';
-const viewerUrl = (params) => new URL('index.html' + hashOf(params), location.href).href;
+const viewerUrl = (params) => new URL('./' + hashOf(params), location.href).href;
 
 async function update(push = false) {
   const data = toData();
@@ -908,7 +908,7 @@ async function pickTemplate(k) {
 }
 
 async function openLink() {
-  const link = await ask('Paste a booklet link (…#d=…)', { ok: 'Open', input: true, placeholder: 'https://…/index.html#d=…' });
+  const link = await ask('Paste a booklet link (…#d=…)', { ok: 'Open', input: true, placeholder: 'https://…/instruction-booklet/#d=…' });
   if (!link) return;
   try {
     const h = readHash(link.slice(link.indexOf('#')));
@@ -1059,7 +1059,7 @@ $('checkbar').addEventListener('click', () => {
 });
 
 // ---------- start ----------
-// A link with data opens that booklet.  Plain edit.html shows the start screen: continue, or a template.
+// A link with data opens that booklet.  Plain /edit shows the start screen: continue, or a template.
 
 (async () => {
   document.querySelectorAll('[data-footer]').forEach((el) => (el.outerHTML = FOOTER));
