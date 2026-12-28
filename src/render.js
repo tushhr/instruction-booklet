@@ -138,7 +138,7 @@ function rules(m) {
 const LONG_LINK = 120;
 const solveLink = (href) => (href.length > LONG_LINK ? ext(href, 'Penpa link') : url(href));
 
-// Rule and answer key format on top; example left, solution right; the example's answer in A / B boxes below.
+// Rule, answer key format and solve link on top; example left, solution right; the example's answer in A / B boxes below.
 function card(m, t) {
   const nums = t.puzzles.map((p) => p.no);
   const pts = t.points.length ? `${t.points.join(' + ')} ${t.points.length === 1 && t.points[0] === 1 ? 'point' : 'points'}` : '';
@@ -148,12 +148,12 @@ function card(m, t) {
     <p class="rule">${esc(t.rule)}${t.ruleNote ? ` <span class="rule-note">${esc(t.ruleNote)}</span>` : ''}</p>
     ${t.note ? `<p class="tnote">${esc(t.note)}</p>` : ''}
     <p class="fmt"><strong>Answer key format:</strong> ${esc(t.keyFormat)}</p>
+    ${t.solverLink ? `<p class="fmt"><strong>Solve online:</strong> ${solveLink(t.solverLink)}</p>` : ''}
     <div class="pair">
       <figure>${t.caption ? `<figcaption>${esc(t.caption)}</figcaption>` : ''}${t.example || '<div class="noimg">No example image</div>'}</figure>
-      <figure><figcaption>Solution</figcaption>${t.solution || '<div class="noimg">No solution image</div>'}</figure>
+      <figure>${t.solution || '<div class="noimg">No solution image</div>'}</figure>
     </div>
-    ${boxes || t.solverLink ? `<div class="anshead"><span>${boxes ? 'Example answer key' : ''}</span>${t.solverLink ? `<span>Solve online: ${solveLink(t.solverLink)}</span>` : ''}</div>` : ''}
-    ${boxes ? `<div class="abs">${boxes}</div>` : ''}
+    ${boxes ? `<div class="anshead">Example answer key</div><div class="abs">${boxes}</div>` : ''}
     ${t.solutionLink ? `<p class="fmt">Solution online: ${solveLink(t.solutionLink)}</p>` : ''}
   </article>`;
 }

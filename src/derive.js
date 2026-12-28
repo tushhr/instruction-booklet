@@ -150,11 +150,8 @@ export async function build(raw, { onProgress } = {}) {
         if (tp.solverLink.length > 120) warn.push(`${label()}: the online solve link is too long to print, so only the words “Penpa link” are shown. Paste a short link (tinyurl or LMI) in "Short solve link".`);
         if (t.penpa) {
           if (r.solutionSvg) tp.solution = scaleSvg(r.solutionSvg, r.cellPx, size, { black: textFills(r.puzzleSvg), label: `${tp.name} example solution` });
-          else if (!t.solutionImg && !t.solutionPenpa) warn.push(`${label()}: the Penpa link has no answer layer, so there is no solution image or key. Use the edit link with the answer entered in Solution mode.`);
+          else if (!t.solutionImg && !t.solutionPenpa) warn.push(`${label()}: the Penpa link has no answer layer, so there is no solution image. Use the edit link with the answer entered in Solution mode.`);
           tp.keys = r.keys;
-          if (t.keys && Object.keys(t.keys).length && !Object.keys(r.keys).length) warn.push(`${label()}: the A/B key lines are outside the grid.`);
-          for (const [l, k] of Object.entries(t.keys || {})) if (k.answer && r.keys[l]?.answer && k.answer !== r.keys[l].answer)
-            warn.push(`${label()}: key ${l} is typed as ${k.answer} but the solution says ${r.keys[l].answer}.`);
         } else {
           tp.keys = lib.keys;
           const psvg = await pre[i].puzzleSvg;
@@ -175,7 +172,6 @@ export async function build(raw, { onProgress } = {}) {
         tp.solution = scaleSvg(r.solutionSvg || r.puzzleSvg, r.cellPx, size, { black: textFills(r.solutionSvg ? r.puzzleSvg : ''), label: `${tp.name} example solution` });
         if (!Object.values(tp.keys).some((k) => k.answer)) tp.keys = r.keys;
         if (!tp.exampleSize) tp.exampleSize = r.size;
-        if (Object.values(r.keys).some((k) => /[?X]/.test(k.answer))) warn.push(`${label()}: some key cells in the solution Penpa link are empty or shaded; check the answer key.`);
       } catch (e) {
         warn.push(`${label()}: solution Penpa link: ${e.message}`);
       }
@@ -192,10 +188,16 @@ export async function build(raw, { onProgress } = {}) {
     tp.rule = filled.text;
     tp.ruleNote = filled.note;
     tp.caption = exampleCaption(tp.exampleSize, tp.sizes);
-    tp.keyText = keyString(tp.keys, d.keys.separator) || (t.lib ? '' : String(t.answer || '').trim());
+    // Custom types: the typed key counts.  Older booklets have key lines read from Penpa; those still show when
+    // every cell of them could be read ("?" = a cell with no digit, e.g. lines or a margin row).
+    const typed = t.lib ? '' : String(t.answer || '').trim();
+    if (typed) tp.keys = {};
+    else if (!t.lib && Object.values(tp.keys).some((k) => k.answer?.includes('?'))) {
+      tp.keys = {};
+      warn.push(`${label()}: the answer key could not be read from Penpa. Type it in "Answer key" under More options.`);
+    }
+    tp.keyText = typed || keyString(tp.keys, d.keys.separator);
     tp.answers = answerBoxes(tp.keys, tp.keyText, d.keys.separator);
-    if (!t.lib && t.answer && Object.keys(tp.keys).some((l) => tp.keys[l].answer) && String(t.answer).trim() !== tp.keyText)
-      warn.push(`${label()}: the typed answer key is ${t.answer} but the Penpa solution gives ${tp.keyText}. The Penpa one is used.`);
     const uniqSizes = [...new Set(tp.sizes.map((x) => parseSize(x)?.text).filter(Boolean))];
     if ((t.sizeInTitle ?? d.layout.sizeInTitle) && uniqSizes.length) tp.title = `${tp.name} (${uniqSizes.join(', ')})`;
     types.push(tp);

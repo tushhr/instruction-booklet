@@ -127,7 +127,7 @@ a.url { overflow-wrap: anywhere; word-break: break-all; font-size: .92em; }
 .pair figure { margin: 0; min-width: 0; break-inside: avoid; }
 .pair figcaption { font-size: 13px; line-height: 1.4; color: var(--muted); margin-bottom: 4px; }
 .pair .upimg { width: var(--fit, auto); max-width: 100%; max-height: var(--fit, none); object-fit: contain; object-position: left; }
-.anshead { margin-top: 9px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.anshead { margin-top: 9px; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .abs { margin-top: 3px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; }
 .ab { width: 100%; max-width: 290px; border: 1px solid var(--ink); border-collapse: collapse; line-height: 1.4; }
 .ab th { width: 26px; padding: 2px 0; border-right: 1px solid var(--ink); font-size: 12.5px; font-weight: 400; text-align: center; color: var(--muted); }

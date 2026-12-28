@@ -219,23 +219,6 @@ function typeName(t, i) {
 
 const typeWarnings = (id) => warnings.filter((w) => w.startsWith(`Type ${id}:`) || w.startsWith(`Type ${id} (`));
 
-function keyRows(t, i) {
-  const keys = t.keys || {};
-  const rows = Object.keys(keys).sort().map((l) => {
-    const k = keys[l], line = k.col != null || k.column != null ? 'col' : 'row', idx = k.row ?? k.col ?? k.column ?? '';
-    return `<div class="keyrow" data-i="${i}" data-letter="${l}">
-      <b>${esc(l)}</b>
-      <select data-key="line" aria-label="Key ${l}: row or column"><option value="row"${line === 'row' ? ' selected' : ''}>Row</option><option value="col"${line === 'col' ? ' selected' : ''}>Column</option></select>
-      <input type="number" min="1" data-key="index" value="${esc(idx)}" aria-label="Key ${l}: number" placeholder="#">
-      <label class="chk"><input type="checkbox" data-key="reverse"${k.reverse ? ' checked' : ''}> read backwards</label>
-      <button type="button" class="x" data-act="key-del" title="Remove key ${l}" aria-label="Remove key ${l}">×</button>
-    </div>`;
-  }).join('');
-  return `<div class="f wide">${head('Answer key lines', { hint: 'Rows count from the top, columns from the left. The answer itself is read from the Penpa solution.' })}
-    ${rows || '<span class="muted small">No key lines yet.</span>'}
-    <div><button type="button" class="add" data-act="key-add" data-i="${i}">+ Add key line</button></div></div>`;
-}
-
 // The distinct puzzle sizes of a type, as they would appear in its title.
 function sizesOf(id) {
   return [...new Set(state.puzzles.filter((p) => String(p.type) === String(id)).map((p) => p.size).filter(Boolean))].join(', ');
@@ -283,16 +266,15 @@ function typeCard(t, i) {
         hint: `Make the example in <a href="${PENPA}" target="_blank" rel="noopener">Penpa</a>, enter the answer in Solution mode, then paste the <b>edit</b> link (Share → Edit URL). A link from any Penpa site works.`
       })}
        ${more(`type-${id}`, 'More options: answer key, solution, images…', `
-         ${keyRows(t, i)}
          ${field('Solution Penpa link', `types.${i}.solutionPenpa`, {
         type: 'url', wide: true, opt: true,
-        hint: 'A Penpa link of the <b>solved</b> example. The solution picture and the answer key are made from it. Not needed if the link above already has the answer in Solution mode.'
+        hint: 'A Penpa link of the <b>solved</b> example. The solution picture is made from it. Not needed if the link above already has the answer in Solution mode.'
       })}
          ${field('Short solve link', `types.${i}.solveLink`, {
         type: 'url', ph: 'https://tinyurl.com/…', wide: true, opt: true,
-        hint: 'Printed next to the example answer key. A full Penpa link is too long to print, so without this only the words “Penpa link” show.'
+        hint: 'Printed below the answer key format. A full Penpa link is too long to print, so without this only the words “Penpa link” show.'
       })}
-         ${field('Answer key', `types.${i}.answer`, { ph: '142365,615432', opt: true, hint: 'Only needed when the key cannot be read from Penpa (shading, loops, no Penpa link). A comma starts the next box: A, then B.' })}
+         ${field('Answer key', `types.${i}.answer`, { ph: '142365,615432', hint: 'The answer of the example, as solvers would enter it. A comma starts the next box: A, then B.' })}
          ${field('Example size', `types.${i}.exampleSize`, { ph: '6x6', hint: 'Grid size of the Penpa example. New puzzles of this type start with it.' })}
          ${field('Solution link shown to solvers', `types.${i}.solutionLink`, { type: 'url', wide: true, opt: true, hint: 'Printed with the solution, for example a short link to it. Nothing is drawn from it.' })}
          ${imageField('Solution image', `types.${i}.solutionImg`, { hint: 'Only if you want your own picture instead of the one drawn from Penpa.' })}
@@ -322,7 +304,8 @@ function typeCard(t, i) {
 function typeOptions(cur) {
   const opts = state.types.map((t, i) => [typeId(t, i), `${typeId(t, i)}. ${typeName(t, i)}`]);
   if (!opts.length) return '<option value="">Add a type first</option>';
-  return (cur == null || cur === '' ? '<option value="" selected>Choose…</option>' : '') +
+  // a type that was removed must not look like the first one in the list
+  return (!opts.some(([v]) => String(v) === String(cur)) ? '<option value="" selected>Choose…</option>' : '') +
     opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('');
 }
 
@@ -586,8 +569,6 @@ function onInput(e) {
     changed(); return;
   }
   if (el.dataset.ac != null) { acShow(el); return; }
-  const keyEl = el.closest('.keyrow');
-  if (keyEl && el.dataset.key) { readKeyRow(keyEl); changed(); return; }
   const p = el.dataset.bind;
   if (!p) return;
   const tm = /^puzzles\.(\d+)\.type$/.exec(p);
@@ -613,17 +594,6 @@ function onInput(e) {
   changed();
 }
 
-function readKeyRow(row) {
-  const t = state.types[+row.dataset.i];
-  const l = row.dataset.letter;
-  const line = row.querySelector('[data-key="line"]').value;
-  const idx = row.querySelector('[data-key="index"]').value;
-  const k = {};
-  if (idx !== '') k[line] = +idx;
-  if (row.querySelector('[data-key="reverse"]').checked) k.reverse = true;
-  t.keys = { ...(t.keys || {}), [l]: k };
-}
-
 function nextTypeId() { return state.types.reduce((m, t, i) => Math.max(m, +typeId(t, i) || 0), 0) + 1; }
 
 // Clicks inside the form that change the booklet.  Returns true when handled.
@@ -646,7 +616,7 @@ function formAction(act, b, e) {
   }
   if (act === 'type-add') {
     const id = nextTypeId();
-    state.types.push(b.dataset.src === 'lib' ? { id, lib: '' } : { id, name: '', rule: { text: '' }, penpa: '', keys: { A: { row: 1 }, B: { col: 1 } } });
+    state.types.push(b.dataset.src === 'lib' ? { id, lib: '' } : { id, name: '', rule: { text: '' }, penpa: '' });
     typeOpen.set(String(id), true);
     // a new type in a puzzle booklet is there for a puzzle: add that too
     if (isBook()) state.puzzles.push({ no: state.puzzles.reduce((m, p) => Math.max(m, +p.no || 0), 0) + 1, type: id });
@@ -672,20 +642,8 @@ function formAction(act, b, e) {
     if (b.dataset.src === 'lib' && !('lib' in t)) { state.types[i] = { id: typeId(t, i), lib: '', ...(t.note ? { note: t.note } : {}) }; }
     if (b.dataset.src === 'custom' && 'lib' in t) {
       const { lib, ...rest } = t;
-      state.types[i] = { ...rest, name: t.name || '', rule: { text: '' }, penpa: '', keys: { A: { row: 1 }, B: { col: 1 } } };
+      state.types[i] = { ...rest, name: t.name || '', rule: { text: '' }, penpa: '' };
     }
-  }
-  if (act === 'key-add') {
-    const t = state.types[i];
-    const used = Object.keys(t.keys || {});
-    const l = 'ABCDEFGH'.split('').find((x) => !used.includes(x));
-    if (!l) return;
-    t.keys = { ...(t.keys || {}), [l]: { row: 1 } };
-  }
-  if (act === 'key-del') {
-    const row = b.closest('.keyrow');
-    const t = state.types[+row.dataset.i];
-    delete t.keys[row.dataset.letter];
   }
   if (act === 'puz-add') {
     const last = state.puzzles[state.puzzles.length - 1];

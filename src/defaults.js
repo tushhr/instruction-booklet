@@ -83,7 +83,7 @@ const SM_TEMPLATE = {
   types: [
     { id: 1, lib: 'sudoku:classic-sudoku-6x6' },
     { id: 2, lib: 'sudoku:no-touch-sudoku-6x6' },
-    { id: 3, name: '', rule: { text: '' }, penpa: '', keys: { A: { row: 1 }, B: { col: 1 } } }
+    { id: 3, name: '', rule: { text: '' }, penpa: '' }
   ],
   puzzles: [
     { no: 1, type: 1, size: '6x6', pts: 5 },
@@ -191,7 +191,7 @@ const BLANK_TEMPLATE = {
   links: { submission: '', thread: '', faq: '', register: '', onlineFaq: '' },
   types: [
     { id: 1, lib: 'sudoku:classic-sudoku-6x6' },
-    { id: 2, name: '', rule: { text: '' }, penpa: '', keys: { A: { row: 1 } } }
+    { id: 2, name: '', rule: { text: '' }, penpa: '' }
   ],
   puzzles: [
     { no: 1, type: 1, size: '6x6', pts: 10 },
