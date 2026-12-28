@@ -75,7 +75,9 @@ function glance(m) {
   const b = +m.d.scoring.bonus.perMin || 0, noun = m.sudoku ? 'Sudoku' : 'Puzzle';
   const long = m.count > LONG_TABLE, half = Math.ceil(m.rows.length / 2);
   const table = (rows) => `<table class="points${long ? ' long' : ''}"><tbody>${rows.map((r) => `<tr><td>${esc(r.no)}. ${esc(r.name)}</td><td>${esc(r.size || '')}</td><td class="num">${esc(r.pts)}</td></tr>`).join('')}</tbody></table>`;
-  const step = (r) => (r.after ? `After ${r.after} wrong` : 'First attempt');
+  const nth = (n) => n + ((n % 100 > 10 && n % 100 < 14) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  // The attempt that scores this much: one more than the wrong ones before it.  A closing 0% holds from there on.
+  const step = (r, i, all) => `${nth(r.after + 1)} attempt${i === all.length - 1 && r.pct === 0 ? ' onwards' : ''}`;
   const facts = [`${m.count} ${noun}${m.count === 1 ? '' : 's'}`, `${m.total} Points`, `${m.d.contest.duration} Minutes`, b > 0 && `${b}x Bonus`].filter(Boolean);
   return `<section class="page glance" id="glance">
     ${runningHead(m)}
@@ -86,8 +88,8 @@ function glance(m) {
     ${b > 0 ? `<p class="bonus">${esc(b)}x Bonus: ${esc(b)} ${b === 1 ? 'point' : 'points'} for every minute saved, counted to the second, if everything is correct.</p>` : ''}
     <div class="reduce">
       <h3>How points reduce</h3>
-      <p>Each wrong submission lowers what that puzzle can still score.</p>
-      <table class="ladder"><tbody><tr>${m.penaltyRows.map((r) => `<td><b>${r.pct}%</b> <small>${step(r)}</small></td>`).join('')}</tr></tbody></table>
+      <p>You can keep submitting after a mistake, but the maximum points you can get for that puzzle reduce as shown below.</p>
+      <table class="ladder"><tbody><tr>${m.penaltyRows.map((r, i, all) => `<td><b>${r.pct}%</b> <small>${step(r, i, all)}</small></td>`).join('')}</tr></tbody></table>
     </div>
     ${pageFoot(m)}
   </section>`;
