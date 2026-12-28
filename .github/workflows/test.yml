@@ -17,3 +17,7 @@ jobs:
         run: node test/rules.test.mjs
       - name: Link codec
         run: node test/codec.test.mjs
+      - name: Penpa links
+        run: node test/penpa.test.mjs
+      - name: PDF password
+        run: node test/pdf.test.mjs
