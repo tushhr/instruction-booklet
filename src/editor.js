@@ -4,18 +4,22 @@
 // into the link.
 
 import { encode, decode, readHash, hashOf } from './codec.js';
-import { DEFAULTS, TEMPLATES, SERIES, ORGANIZER, withDefaults } from './defaults.js';
+import { DEFAULTS, TEMPLATES, puzzleTemplate, SERIES, ORGANIZER, withDefaults } from './defaults.js';
+import { sheetsToPdf } from './sheetpdf.js';
+import { paperSize } from './puzzlebook.js';
 import { latestCommit, REPOS, baseUrl } from './library.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
-const KEY = 'instruction-booklet:draft';
-const KEY_AT = 'instruction-booklet:draft-at';
+// One draft per kind of booklet, so starting one never overwrites the other.
+const KEYS = { instructions: 'instruction-booklet:draft', puzzles: 'instruction-booklet:draft-puzzles' };
 const PENPA = 'https://swaroopg92.github.io/penpa-edit/';
 
 let state = withDefaults({});
+const isBook = () => state.kind === 'puzzles';   // a puzzle booklet, not an instruction booklet
 let timer = null, lastEncoded = '', lastD = '';
+let shownD = '';                   // the booklet the preview has finished drawing
 let sec = 'contest';
 let scrollPreviewTo = 'cover';     // a booklet section to show in the preview on the next update
 let warnings = [];
@@ -237,6 +241,19 @@ function sizesOf(id) {
   return [...new Set(state.puzzles.filter((p) => String(p.type) === String(id)).map((p) => p.size).filter(Boolean))].join(', ');
 }
 
+// Puzzle booklet: only the name, rule and key format matter; the grids come from each puzzle's own link.
+function bookTypeBody(t, i, isLib, note) {
+  return (isLib
+    ? `<label class="f wide">${head('Puzzle name', { hint: 'The rule and answer key format come from the library.' })}
+        <div class="ac"><input data-ac="${i}" value="${esc(t.lib || '')}" autocomplete="off" spellcheck="false"
+          placeholder='Type to search, e.g. "palin" or "akari"' role="combobox" aria-expanded="false" aria-autocomplete="list">
+          <ul class="ac-list" role="listbox" hidden></ul></div></label>
+       ${area('Rule', `types.${i}.rule.text`, { rows: 3, opt: true, ph: 'Leave empty to use the library rule' })}`
+    : `${field('Puzzle name', `types.${i}.name`, { ph: 'Odd Even Sudoku', wide: true })}
+       ${area('Rule', `types.${i}.rule.text`, { rows: 4, ph: 'Place a digit from 1 to {n} into each empty cell…', hint: 'Use {n} for the largest digit, {box} for the box shape and {size} for the grid size. They are filled in from the puzzle sizes.' })}`)
+    + field('Answer key format', `types.${i}.keyFormat`, { ph: isLib ? 'Leave empty to use the library text' : 'Leave empty for the usual digit key', wide: true, opt: true }) + note;
+}
+
 function typeCard(t, i) {
   const isLib = 'lib' in t;
   const id = typeId(t, i);
@@ -248,7 +265,7 @@ function typeCard(t, i) {
   const sizeTitle = `<label class="chk f wide"><input type="checkbox" data-bind="types.${i}.sizeInTitle" data-kind="bool"${(t.sizeInTitle ?? state.layout?.sizeInTitle) ? ' checked' : ''}>
         Show the grid size in the title, e.g. “${esc(typeName(t, i))} (${esc(sizesOf(id) || '9x9')})”</label>`;
   const note = field('Extra note under the rule', `types.${i}.note`, { wide: true, opt: true });
-  const body = isLib
+  const body = isBook() ? bookTypeBody(t, i, isLib, note) : isLib
     ? `<label class="f wide">${head('Library puzzle', { hint: 'Rule, example, solution and answer key all come from the library.' })}
         <div class="ac"><input data-ac="${i}" value="${esc(t.lib || '')}" autocomplete="off" spellcheck="false"
           placeholder='Type to search, e.g. "palin" or "akari"' role="combobox" aria-expanded="false" aria-autocomplete="list">
@@ -262,8 +279,8 @@ function typeCard(t, i) {
            <button type="button" class="chip" data-act="ins" data-text="{box}">{box}</button>
            <button type="button" class="chip" data-act="ins" data-text="{size}">{size}</button></div>` })}
        ${field('Penpa link', `types.${i}.penpa`, {
-        type: 'url', ph: 'https://swaroopg92.github.io/penpa-edit/#m=edit&p=…', wide: true,
-        hint: `Make the example in <a href="${PENPA}" target="_blank" rel="noopener">Penpa</a>, enter the answer in Solution mode, then paste the <b>edit</b> link (Share → Edit URL).`
+        type: 'url', ph: 'Paste the full Penpa link', wide: true,
+        hint: `Make the example in <a href="${PENPA}" target="_blank" rel="noopener">Penpa</a>, enter the answer in Solution mode, then paste the <b>edit</b> link (Share → Edit URL). A link from any Penpa site works.`
       })}
        ${more(`type-${id}`, 'More options: answer key, solution, images…', `
          ${keyRows(t, i)}
@@ -273,9 +290,9 @@ function typeCard(t, i) {
       })}
          ${field('Short solve link', `types.${i}.solveLink`, {
         type: 'url', ph: 'https://tinyurl.com/…', wide: true, opt: true,
-        hint: 'Printed under “Solve the example online”. Without it, the long Penpa link is printed.'
+        hint: 'Printed next to the example answer key. A full Penpa link is too long to print, so without this only the words “Penpa link” show.'
       })}
-         ${field('Answer key', `types.${i}.answer`, { ph: '142365,615432', opt: true, hint: 'Only needed when the key cannot be read from Penpa (shading, loops, no Penpa link).' })}
+         ${field('Answer key', `types.${i}.answer`, { ph: '142365,615432', opt: true, hint: 'Only needed when the key cannot be read from Penpa (shading, loops, no Penpa link). A comma starts the next box: A, then B.' })}
          ${field('Example size', `types.${i}.exampleSize`, { ph: '6x6', hint: 'Grid size of the Penpa example. New puzzles of this type start with it.' })}
          ${field('Solution link shown to solvers', `types.${i}.solutionLink`, { type: 'url', wide: true, opt: true, hint: 'Printed with the solution, for example a short link to it. Nothing is drawn from it.' })}
          ${imageField('Solution image', `types.${i}.solutionImg`, { hint: 'Only if you want your own picture instead of the one drawn from Penpa.' })}
@@ -292,7 +309,7 @@ function typeCard(t, i) {
     <div class="item-body">
       <div class="seg" role="group" aria-label="Where the rule comes from">
         <button type="button" data-act="type-src" data-src="lib" data-i="${i}" aria-pressed="${isLib}">From library</button>
-        <button type="button" data-act="type-src" data-src="custom" data-i="${i}" aria-pressed="${!isLib}">Custom (Penpa)</button>
+        <button type="button" data-act="type-src" data-src="custom" data-i="${i}" aria-pressed="${!isLib}">${isBook() ? 'Custom' : 'Custom (Penpa)'}</button>
       </div>
       ${bad.length ? `<p class="err small" style="margin:0 0 10px">${bad.map((w) => esc(w.replace(/^Type [^:]+:\s*/, ''))).join('<br>')}</p>` : ''}
       <div class="grid">${body}</div>
@@ -307,6 +324,13 @@ function typeOptions(cur) {
   if (!opts.length) return '<option value="">Add a type first</option>';
   return (cur == null || cur === '' ? '<option value="" selected>Choose…</option>' : '') +
     opts.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+}
+
+// Puzzle booklet: under each row, the puzzle's own Penpa link and, if wanted, its own cell size.
+function bookRow(p, i) {
+  return `<div class="pbrow">${puzzleRow(p, i)}<div class="pblink">
+    ${field('Penpa link', `puzzles.${i}.penpa`, { type: 'url', ph: 'Paste the full Penpa link' })}
+    ${field('Cell (mm)', `puzzles.${i}.cell`, { kind: 'num', type: 'number', ph: String(state.pb.cell ?? 10) })}</div></div>`;
 }
 
 function puzzleRow(p, i) {
@@ -331,7 +355,7 @@ function blockCard(b, i) {
       <button type="button" class="x" data-act="block-del" data-i="${i}" aria-label="Remove page">×</button></div>
     <div class="item-body"><div class="grid">
       ${field('Title', `blocks.${i}.title`, { ph: 'Errata' })}
-      ${select('Place it after', `blocks.${i}.after`, [['cover', 'Cover'], ['glance', 'At a glance'], ['rules', 'Rules'], ['puzzles', 'Puzzle types']])}
+      ${select('Place it after', `blocks.${i}.after`, [['cover', 'Cover'], ['glance', 'Puzzles and points'], ['rules', 'Rules'], ['puzzles', 'Puzzle types']])}
       ${area('Text', `blocks.${i}.md`, { rows: 4, hint: '**bold**, *italic*, lines starting with “- ” become bullets, [text](https://link)' })}
     </div></div></div>`;
 }
@@ -346,11 +370,14 @@ const seriesName = (c = state.contest) => c.seriesName || SERIES[c.series]?.name
 
 // ---------- sections ----------
 
+const BOOK_SECS = [['contest', 'Contest'], ['types', 'Puzzle types'], ['puzzles', 'Puzzles'], ['page', 'Page']];
+const secs = () => (isBook() ? BOOK_SECS : SECS);
 const SECS = [['contest', 'Contest'], ['types', 'Puzzle types'], ['puzzles', 'Puzzles'], ['rules', 'Rules'], ['more', 'More']];
 // Where each section shows up in the booklet, for the preview.
 const SEC_PAGE = { contest: 'cover', types: 'puzzles', puzzles: 'glance', rules: 'rules', more: null };
 
 function secOf(w) {
+  if (/^Page:/.test(w) || (isBook() && /^Library /.test(w))) return 'page';
   if (/^Contest:|^Uploaded images/.test(w)) return 'contest';
   if (/^Puzzle |^A puzzle /.test(w)) return 'puzzles';
   if (/^Library /.test(w)) return 'more';
@@ -362,15 +389,15 @@ function renderNav() {
   const bad = new Set(warnings.map(secOf));
   // On a phone "Puzzle types" shows as "Types", so all five fit.
   const label = (t) => t.startsWith('Puzzle ') ? `<span class="lg">Puzzle t</span><span class="sm">T</span>${t.slice(8)}` : t;
-  $('secs').innerHTML = SECS.map(([k, t]) => `<button type="button" role="tab" data-sec="${k}" aria-selected="${k === sec}" aria-label="${t}"><span>${label(t)}</span>${count[k] ? ` <em>${count[k]}</em>` : ''}${bad.has(k) ? '<span class="dot" title="Something to check here"></span>' : ''}</button>`).join('');
+  $('secs').innerHTML = secs().map(([k, t]) => `<button type="button" role="tab" data-sec="${k}" aria-selected="${k === sec}" aria-label="${t}"><span>${label(t)}</span>${count[k] ? ` <em>${count[k]}</em>` : ''}${bad.has(k) ? '<span class="dot" title="Something to check here"></span>' : ''}</button>`).join('');
 }
 
 function setSec(k) {
-  if (!SECS.some(([s]) => s === k)) return;
+  if (!secs().some(([s]) => s === k)) return;
   sec = k;
   renderForm();
   $('scroll').scrollTop = 0;
-  if (SEC_PAGE[k]) { scrollPreviewTo = SEC_PAGE[k]; update(); }
+  if (SEC_PAGE[k] && !isBook()) { scrollPreviewTo = SEC_PAGE[k]; update(); }
 }
 
 function contestPane() {
@@ -410,9 +437,10 @@ function typesPane() {
 }
 
 function puzzlesPane() {
-  return `<p class="intro">Drag <span aria-hidden="true">⋮⋮</span> to reorder; numbers follow the order. Points not decided yet? Type <b>x</b>.</p>
+  return `${isBook() ? '<p class="intro">Each grid is drawn from its own Penpa link. A link from any Penpa site works, as long as the puzzle after <b>&amp;p=</b> is complete.</p>' : ''}
+    <p class="intro">Drag <span aria-hidden="true">⋮⋮</span> to reorder; numbers follow the order. Points not decided yet? Type <b>x</b>.</p>
     ${state.puzzles.length ? `<div class="phead"><span></span><span>#</span><span>Type</span><span>Size</span><span>Points</span><span></span></div>` : ''}
-    <div id="puzzles">${state.puzzles.map(puzzleRow).join('') || '<p class="emptytxt">No puzzles yet.</p>'}</div>
+    <div id="puzzles">${state.puzzles.map(isBook() ? bookRow : puzzleRow).join('') || '<p class="emptytxt">No puzzles yet.</p>'}</div>
     <div class="adds"><button type="button" class="add" data-act="puz-add">+ Add puzzle</button>
       <span class="total">Total <b id="total">${total()}</b> points</span></div>`;
 }
@@ -430,7 +458,6 @@ function rulesPane() {
       <div class="wide">${check('Paper solving allowed', 'participation.paper')}</div>
       <div class="wide">${check('Online solving (Penpa) allowed', 'participation.online')}</div>
       ${field('Allowed tools', 'participation.tools', { wide: true })}
-      ${field('Key separator', 'keys.separator', { ph: ',', hint: 'Between the A and B parts of a key.' })}
       ${field('Puzzle booklet pages', 'contest.bookletPages', { kind: 'num', type: 'number', opt: true })}
       ${field('Qualifier text', 'contest.qualifier.text', { ph: 'What this contest counts for, e.g. team selection', wide: true, opt: true })}
       ${field('Qualifier link', 'contest.qualifier.link', { type: 'url', wide: true, opt: true })}
@@ -459,7 +486,7 @@ function morePane() {
     <div class="grid">
     ${more('advanced', 'Paper size, other links, library versions', `
       ${select('Paper size', 'layout.paper', [['letter', 'Letter'], ['a4', 'A4']])}
-      ${field('Cell size (px)', 'layout.cell', { kind: 'num', type: 'number' })}
+      ${field('Example grid size (px)', 'layout.fit', { kind: 'num', type: 'number', hint: 'The longer side of every example grid, outside clues included. 96 px = 1 inch.' })}
       ${field('FAQ link', 'links.faq', { type: 'url', wide: true })}
       ${field('Registration link', 'links.register', { type: 'url', wide: true })}
       ${field('Online solving FAQ', 'links.onlineFaq', { type: 'url', wide: true })}
@@ -470,11 +497,46 @@ function morePane() {
     </div>`;
 }
 
-const PANES = { contest: contestPane, types: typesPane, puzzles: puzzlesPane, rules: rulesPane, more: morePane };
+function bookContestPane() {
+  const c = state.contest, known = Object.keys(SERIES);
+  const cur = c.seriesName ? 'other' : known.includes(c.series) ? c.series : c.series ? 'other' : '';
+  return `<div class="grid">
+      ${field('Title', 'contest.title', { ph: 'Classics 2027', wide: true })}
+      <label class="f">${head('Series', { hint: 'Its logo is printed at the foot of every page.' })}<select id="series">
+        <option value=""${cur === '' ? ' selected' : ''}>None</option>
+        ${known.map((k) => `<option value="${k}"${cur === k ? ' selected' : ''}>${esc(SERIES[k].name)}</option>`).join('')}
+        <option value="other"${cur === 'other' ? ' selected' : ''}>Other…</option></select></label>
+      ${cur === 'other' ? field('Series name', 'contest.seriesName') : cur ? field('Episode', 'contest.ep', { kind: 'num', type: 'number', opt: true }) : '<span></span>'}
+      ${field('Duration (minutes)', 'contest.duration', { kind: 'num', type: 'number', ph: '60', hint: 'Printed on the cover, if there is one.' })}
+      ${imageField('Logo', 'contest.logo', { max: 900, hint: 'Empty = the series logo.' })}
+      ${colorField('Heading colour', 'theme.heading')}
+    </div>`;
+}
+
+function pagePane() {
+  return `<h3>Size</h3>
+    <div class="grid">
+      ${select('Paper', 'pb.paper', [['a4', 'A4 (210 × 297 mm)'], ['letter', 'Letter (216 × 279 mm)'], ['a3', 'A3 (297 × 420 mm)'], ['custom', 'Custom…']])}
+      ${field('Cell size (mm)', 'pb.cell', { kind: 'num', type: 'number', hint: 'The printed size of one cell, for every puzzle. A puzzle can have its own size in the Puzzles tab.' })}
+      ${state.pb.paper === 'custom' ? field('Paper width (mm)', 'pb.w', { kind: 'num', type: 'number' }) + field('Paper height (mm)', 'pb.h', { kind: 'num', type: 'number' }) : ''}
+    </div>
+    <h3>What to print</h3>
+    <div class="grid">
+      <div class="wide">${check('Cover page with a name box and the points table', 'pb.cover')}</div>
+      <div class="wide">${check('Rules', 'pb.rules')}</div>
+      <div class="wide">${check('Answer key format', 'pb.keyFormat')}</div>
+    </div>
+    <h3>Library</h3>
+    <div class="grid"><div class="f wide"><span>${tip('Do this before the contest, so the rules never change when the libraries change.')}</span>
+      <button type="button" data-act="pin" style="align-self:flex-start">Pin libraries to their latest version</button></div></div>`;
+}
+
+const PANES = { page: pagePane, contest: contestPane, types: typesPane, puzzles: puzzlesPane, rules: rulesPane, more: morePane };
 
 function renderForm() {
   const scroll = $('scroll').scrollTop;
-  $('form').innerHTML = PANES[sec]();
+  $('form').innerHTML = (sec === 'contest' && isBook() ? bookContestPane : PANES[sec])();
+  document.body.classList.toggle('kind-puzzles', isBook());
   $('scroll').scrollTop = scroll;
   renderNav();
   renderHeader();
@@ -484,7 +546,8 @@ function renderHeader() {
   const c = state.contest;
   $('h-title').textContent = c.title || 'Untitled booklet';
   const s = seriesName();
-  $('h-series').textContent = s ? `· ${s}${c.ep ? ' #' + c.ep : ''}` : '';
+  setMode(mode());
+  $('h-series').textContent = (s ? `· ${s}${c.ep ? ' #' + c.ep : ''}` : '') + (isBook() ? ' · Puzzle booklet' : '');
 }
 
 // Puzzle type dropdowns and labels follow type names without redrawing the form (keeps focus).
@@ -543,6 +606,7 @@ function onInput(e) {
     const q = state.contest.qualifier;
     if (q && !q.text && !q.link) state.contest.qualifier = null;
   }
+  if (p === 'pb.paper') renderForm();
   if (/^contest\.(title|ep|seriesName)$/.test(p)) renderHeader();
   if (/^types\.\d+\.(name|lib)$/.test(p) || /^puzzles\.\d+\.type$/.test(p)) refreshTypeLabels();
   if (/^puzzles\.\d+\.pts$/.test(p)) $('total').textContent = total();
@@ -584,6 +648,8 @@ function formAction(act, b, e) {
     const id = nextTypeId();
     state.types.push(b.dataset.src === 'lib' ? { id, lib: '' } : { id, name: '', rule: { text: '' }, penpa: '', keys: { A: { row: 1 }, B: { col: 1 } } });
     typeOpen.set(String(id), true);
+    // a new type in a puzzle booklet is there for a puzzle: add that too
+    if (isBook()) state.puzzles.push({ no: state.puzzles.reduce((m, p) => Math.max(m, +p.no || 0), 0) + 1, type: id });
     renderForm();
     const cards = document.querySelectorAll('#types .item');
     cards[cards.length - 1]?.querySelector('input')?.focus();
@@ -731,11 +797,12 @@ const viewerUrl = (params) => new URL('./' + hashOf(params), location.href).href
 
 async function update(push = false) {
   const data = toData();
-  if (!isBlank(data)) { localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem(KEY_AT, String(Date.now())); }
+  if (!isBlank(data)) { const k = KEYS[state.kind]; localStorage.setItem(k, JSON.stringify(data)); localStorage.setItem(k + '-at', String(Date.now())); }
   const d = await encode(data);
   lastD = d;
   $('saved').textContent = '✓ Saved';
-  history[push ? 'pushState' : 'replaceState'](null, '', hashOf({ d }));
+  // A puzzle booklet is never put in the address: that would be a link to the contest puzzles.
+  history[push ? 'pushState' : 'replaceState'](null, '', isBook() ? location.pathname + location.search : hashOf({ d }));
   const params = { d, mode: mode() === 'print' ? 'print' : null, s: scrollPreviewTo, embed: 1 };
   scrollPreviewTo = null;
   if (d !== lastEncoded || !$('preview').src) { $('msgsum').textContent = 'Updating preview…'; $('msgsum').className = 'muted'; }
@@ -758,7 +825,7 @@ function setState(raw, push = false) {
 }
 
 window.addEventListener('message', (e) => {
-  if (e.source === $('preview').contentWindow && e.data?.type === 'instruction-booklet:ready') messages(null, e.data.warnings);
+  if (e.source === $('preview').contentWindow && e.data?.type === 'instruction-booklet:ready') { shownD = e.data.d; messages(null, e.data.warnings); }
 });
 
 // ---------- library list (searchable) ----------
@@ -829,6 +896,7 @@ function acPick(input, value) {
   const i = +input.dataset.ac;
   input.value = value;
   state.types[i].lib = value;
+  if (isBook()) for (const p of state.puzzles) if (String(p.type) === String(typeId(state.types[i], i)) && !p.size) p.size = exampleSize(state.types[i]);
   acHide(input);
   renderForm();
   changed();
@@ -846,11 +914,16 @@ function acHide(input) {
 const CARD_SUB = { SM: 'Episode', PR: 'Episode', IPC: 'Championship round', ISC: 'Championship round', monthly: 'LMI monthly contest', blank: 'Any contest, no LMI branding' };
 
 function renderCards() {
-  $('cards').innerHTML = Object.keys(TEMPLATES).filter((k) => k !== 'blank').concat('blank').map((k) => {
-    if (k === 'blank') return `<button type="button" class="card blank" data-act="template" data-t="blank"><div class="logo">+</div><b>Blank</b><span>${CARD_SUB.blank}</span></button>`;
+  $('cards').innerHTML = cardsHtml('');
+  $('book-cards').innerHTML = cardsHtml('puzzles');
+}
+
+function cardsHtml(kind) {
+  return Object.keys(TEMPLATES).filter((k) => k !== 'blank').concat('blank').map((k) => {
+    if (k === 'blank') return `<button type="button" class="card blank" data-act="template" data-kind-of="${kind}" data-t="blank"><div class="logo">+</div><b>Blank</b><span>${CARD_SUB.blank}</span></button>`;
     const s = SERIES[k] || {};
     const logo = s.logo || (k === 'monthly' ? ORGANIZER.fullLogo : '');
-    return `<button type="button" class="card" data-act="template" data-t="${k}">
+    return `<button type="button" class="card" data-act="template" data-kind-of="${kind}" data-t="${k}">
       <div class="logo">${logo ? `<img src="${esc(logo)}" alt="">` : esc(s.name || k)}</div>
       <b>${esc(s.name || TEMPLATES[k].label)}</b><span>${esc(CARD_SUB[k] || '')}</span></button>`;
   }).join('');
@@ -868,19 +941,19 @@ function ago(t) {
   return `${d} day${d === 1 ? '' : 's'} ago`;
 }
 
-function readDraft() {
-  try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); return d && !isBlank(d) ? d : null; } catch { return null; }
+function readDraft(kind) {
+  try { const d = JSON.parse(localStorage.getItem(KEYS[kind]) || 'null'); return d && !isBlank(d) ? d : null; } catch { return null; }
 }
 
 function showStart() {
-  const draft = readDraft();
-  $('resume').hidden = !draft;
-  if (draft) {
-    $('resume-title').textContent = draft.contest?.title ? `“${draft.contest.title}”` : 'your last booklet';
+  $('resumes').innerHTML = Object.keys(KEYS).map((kind) => {
+    const draft = readDraft(kind);
+    if (!draft) return '';
     const s = draft.contest?.seriesName || SERIES[draft.contest?.series ?? DEFAULTS.contest.series]?.name;
-    const meta = [s, ago(+localStorage.getItem(KEY_AT))].filter(Boolean).join(' · ');
-    $('resume-meta').textContent = meta ? '· ' + meta : '';
-  }
+    const meta = [kind === 'puzzles' ? 'Puzzle booklet' : 'Instruction booklet', s, ago(+localStorage.getItem(KEYS[kind] + '-at'))].filter(Boolean).join(' · ');
+    return `<div class="resume"><div>Continue <b>${esc(draft.contest?.title ? `“${draft.contest.title}”` : 'your last booklet')}</b> <span class="muted">· ${esc(meta)}</span></div>
+      <button type="button" class="primary" data-act="resume" data-kind-of="${kind}">Continue</button></div>`;
+  }).join('');
   $('app').hidden = true;
   $('start').hidden = false;
   document.title = 'Instruction Booklet · Editor';
@@ -893,18 +966,25 @@ function showApp() {
 }
 
 // Starting over replaces the booklet in this browser: say so when there is one.
-async function okToReplace(what) {
+async function okToReplace(what, kind = '') {
+  if (kind === 'puzzles') {
+    // no link to come back with, so ask from the start screen too
+    const old = readDraft('puzzles');
+    if (!old) return true;
+    return ask(`${what}?\n\n${old.contest?.title ? `“${old.contest.title}”` : 'Your last puzzle booklet'} will be replaced in this browser and cannot be brought back. Download its PDF first if you need it.`, { ok: 'Start new' });
+  }
+  if (isBook()) return true;                        // the puzzle booklet keeps its own place
   const cur = toData();
   if ($('app').hidden || isBlank(cur)) return true;
   const name = cur.contest?.title ? `“${cur.contest.title}”` : 'the current booklet';
   return ask(`${what}?\n\n${name} will be replaced in this browser. Copy its link first if you want to come back to it.`, { ok: 'Start new' });
 }
 
-async function pickTemplate(k) {
+async function pickTemplate(k, kind = '') {
   const t = TEMPLATES[k];
   if (!t) return;
-  if (!(await okToReplace(`Start a new ${k === 'blank' ? 'blank booklet' : t.label + ' booklet'}`))) return;
-  setState(structuredClone(t.data), true);
+  if (!(await okToReplace(`Start a new ${k === 'blank' ? 'blank' : t.label} ${kind ? 'puzzle booklet' : 'instruction booklet'}`, kind))) return;
+  setState(kind ? puzzleTemplate(k) : structuredClone(t.data), true);
 }
 
 async function openLink() {
@@ -913,7 +993,10 @@ async function openLink() {
   try {
     const h = readHash(link.slice(link.indexOf('#')));
     if (!h.d) throw new Error('there is no #d= part in it');
-    setState(await decode(h.d), true);
+    const data = await decode(h.d);
+    if (data.kind === 'puzzles') throw new Error('puzzle booklets are not opened from links');
+    if (!(await okToReplace('Open this booklet'))) return;
+    setState(data, true);
   } catch (e) {
     await ask('Could not read that link: ' + e.message, { ok: 'OK' });
   }
@@ -928,10 +1011,63 @@ function closeMenus() {
 
 function setMode(m) {
   $('right').querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
-  $('pexp').textContent = m === 'print' ? 'The PDF as it prints: real pages, solutions at the end' : 'What people see when they open the link';
+  $('pexp').textContent = m === 'print' || isBook() ? 'The PDF as it prints: real pages' : 'What people see when they open the link';
+}
+
+// ---------- puzzle booklet PDF ----------
+
+// A password nobody can guess and everybody can type: 4 groups of 4, without look-alike letters (79 bits).
+function strongPassword() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789', out = [];
+  while (out.length < 16) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 248) out.push(abc[b % 31]); }
+  return out.join('').replace(/(.{4})(?=.)/g, '$1-');
+}
+
+function askPassword() {
+  const d = $('pdfask'), f = $('pdf-pw');
+  f.value = ''; $('pdf-err').textContent = '';
+  $('pdf-warn').textContent = warnings.some((w) => /^Puzzle .*(link|Penpa)/.test(w) && !/also holds a solution|looks like/.test(w)) ? 'Some puzzles have no grid yet. See “things to check”.' : '';
+  d.returnValue = '';
+  d.showModal(); f.focus();
+  return new Promise((res) => d.addEventListener('close', () => {
+    res(d.returnValue === 'lock' ? { password: f.value } : d.returnValue === 'open' ? { password: '' } : null);
+    f.value = '';                                    // not kept anywhere
+  }, { once: true }));
+}
+$('pdf-make').addEventListener('click', () => { $('pdf-pw').value = strongPassword(); $('pdf-err').textContent = 'Copy it now. It is not saved anywhere.'; });
+$('pdf-form').addEventListener('submit', (e) => {
+  if (e.submitter?.value !== 'lock') return;
+  if ($('pdf-pw').value.length >= 8) return;
+  e.preventDefault();
+  $('pdf-err').textContent = 'Use at least 8 characters. A short password can be guessed.';
+});
+
+let making = false;
+async function bookPdf() {
+  if (making) return;
+  const got = await askPassword();
+  if (!got) return;
+  making = true;
+  const btns = [...document.querySelectorAll('[data-act="pb-pdf"]')];
+  const say = (t) => btns.forEach((b) => { b.textContent = t; b.disabled = t !== 'Download PDF'; });
+  try {
+    say('Preparing…');
+    clearTimeout(timer);
+    await update();                                  // the latest typing too
+    for (let t = 0; shownD !== lastD; t++) { if (t > 900) throw new Error('the preview is still drawing. Try again when it is done.'); await new Promise((r) => setTimeout(r, 100)); }
+    const win = $('preview').contentWindow, root = win.document.getElementById('booklet');
+    if (!got.password) { win.focus(); win.print(); return; }
+    const bytes = await sheetsToPdf(root, paperSize(state.pb), { password: got.password, onProgress: (i, n) => say(`Page ${i} / ${n}…`) });
+    const name = (state.contest.title || 'puzzle-booklet').replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '-') || 'puzzle-booklet';
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), download: `${name}.pdf` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (e) { await ask('Could not make the PDF: ' + e.message, { ok: 'OK' }); }
+  finally { got.password = ''; making = false; say('Download PDF'); }
 }
 
 async function copyLink() {
+  if (isBook()) return;
   const link = viewerUrl({ d: lastD });
   try { await navigator.clipboard.writeText(link); }
   catch { await ask('Copy this link:\n\n' + link, { ok: 'Done' }); return; }
@@ -983,10 +1119,12 @@ document.addEventListener('click', (e) => {
   const act = b.dataset.act;
   closeMenus();
   switch (act) {
-    case 'template': pickTemplate(b.dataset.t); return;
+    case 'template': pickTemplate(b.dataset.t, b.dataset.kindOf); return;
+    case 'resume': { const d = readDraft(b.dataset.kindOf); if (d) setState(d, true); return; }
+    case 'pb-pdf': bookPdf(); return;
     case 'open-link': openLink(); return;
     case 'to-start': showStart(); return;
-    case 'new-blank': pickTemplate('blank'); return;
+    case 'new-blank': pickTemplate('blank', isBook() ? 'puzzles' : ''); return;
     case 'copy': copyLink(); return;
     case 'dl-pdf': window.open(viewerUrl({ d: lastD, mode: 'print', get: 'pdf' }), '_blank', 'noopener'); return;
     case 'dl-docx': window.open(viewerUrl({ d: lastD, mode: 'print', get: 'docx' }), '_blank', 'noopener'); return;
@@ -1002,7 +1140,6 @@ document.addEventListener('click', (e) => {
   if ($('form').contains(b)) formAction(act, b, e);
 });
 
-$('resume-go').addEventListener('click', () => { const d = readDraft(); if (d) setState(d, true); });
 $('scrim').addEventListener('click', () => about(false));
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
@@ -1067,7 +1204,11 @@ $('checkbar').addEventListener('click', () => {
   setMode('view');
   const h = readHash();
   if (h.d) {
-    try { setState(await decode(h.d)); }
+    try {
+      const data = await decode(h.d);
+      if (data.kind === 'puzzles') throw new Error('puzzle booklets are not opened from links');
+      setState(data);
+    }
     catch (e) { showStart(); await ask('This link could not be read: ' + e.message, { ok: 'OK' }); }
   } else showStart();
   loadLibraryList();

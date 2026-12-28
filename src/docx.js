@@ -1,5 +1,5 @@
 // Booklet -> Word (.docx), so setters can make their own front page, add logos, move things around.
-// Reads the booklet as it is drawn in Download mode (same pages, solutions at the end) and turns it into
+// Reads the booklet as it is drawn in Download mode (same pages) and turns it into
 // Word paragraphs, tables and pictures.  Multi-column parts become borderless tables; puzzle drawings become
 // PNG pictures.  The docx library loads only when someone asks for the file.
 
@@ -63,9 +63,8 @@ async function picture(el, maxW) {
 
 function runStyle(el) {
   const s = css(el);
-  const serif = /serif/i.test(s.fontFamily) && !/sans/i.test(s.fontFamily.split(',')[0]);
   return {
-    font: serif ? 'Georgia' : 'Calibri',
+    font: 'Calibri',
     size: Math.max(12, Math.round(parseFloat(s.fontSize) * 1.5)),
     bold: +s.fontWeight >= 600,
     italics: s.fontStyle === 'italic',

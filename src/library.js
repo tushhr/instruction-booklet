@@ -5,7 +5,7 @@ import { templatize } from './rules.js';
 
 export const REPOS = { puzzle: 'tushhr/puzzle', sudoku: 'tushhr/sudoku' };
 
-const DIGIT_KEY = 'For each marked row or column, enter the digits in the direction of the arrow, given digits included.';
+const DIGIT_KEY = 'Enter all digits of each marked row or column in the direction of the arrow, given digits included.';
 
 export function baseUrl(lib, ref = 'main') {
   if (!REPOS[lib]) throw new Error(`Unknown library "${lib}" (use puzzle: or sudoku:)`);

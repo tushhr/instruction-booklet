@@ -2,12 +2,14 @@
 
 import { decode, readHash, hashOf } from './codec.js';
 import { build } from './derive.js';
-import { renderBooklet, footText } from './render.js';
+import { renderBooklet, paginate, footText } from './render.js';
 import { setupEmbed } from './embed.js';
+import { buildPuzzleBook, layoutSheets } from './puzzlebook.js';
 
 const $ = (id) => document.getElementById(id);
 let lastData = null;
 let model = null;
+let book = false;                  // the open booklet is a puzzle booklet
 
 function setStatus(text, err = false) {
   const s = $('status');
@@ -31,7 +33,8 @@ function fitPages() {
 window.addEventListener('resize', fitPages);
 
 function applyMode(h) {
-  const mode = h.mode === 'print' ? 'print' : 'view';
+  // a puzzle booklet has one look only: its printed pages
+  const mode = h.mode === 'print' || document.body.classList.contains('kind-puzzles') ? 'print' : 'view';
   document.body.classList.toggle('mode-print', mode === 'print');
   document.body.classList.toggle('mode-view', mode === 'view');
   $('to-view').setAttribute('aria-current', mode === 'view' ? 'page' : 'false');
@@ -48,11 +51,19 @@ function setPaper(paper, foot = '') {
   if (!st) { st = document.createElement('style'); st.id = 'paper-style'; document.head.appendChild(st); }
   const q = JSON.stringify(foot);   // a CSS string: same quoting rules for " and \
   st.textContent = `@media print { @page { size: ${paper === 'a4' ? 'A4' : 'letter'};
-    @bottom-left { content: ${q}; font: italic 9pt 'Source Serif 4', serif; color: #5a5a5a; } }
+    @bottom-left { content: ${q}; font: italic 9pt Roboto, Arial, sans-serif; color: #5a5a5a; } }
     @page :first { @bottom-left { content: none; } } }`;
   document.documentElement.style.setProperty('--page-w', paper === 'a4' ? '210mm' : '8.5in');
   document.documentElement.style.setProperty('--page-h', paper === 'a4' ? '297mm' : '11in');
   fitPages();
+}
+
+// Puzzle booklet: the sheet is the whole paper; its margins and foot are drawn inside it.
+function setSheetPaper({ w, h }) {
+  setPaper('a4');
+  $('paper-style').textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } } }`;
+  document.documentElement.style.setProperty('--page-w', `${w}mm`);
+  document.documentElement.style.setProperty('--page-h', `${h}mm`);
 }
 
 async function show() {
@@ -71,19 +82,41 @@ async function show() {
     try {
       setStatus('Reading the booklet…');
       const data = await decode(h.d);
-      model = await build(data, { onProgress: (i, n) => setStatus(`Drawing puzzles ${i} / ${n}…`) });
+      book = data.kind === 'puzzles';
+      // Contest puzzles are never shared by link: they open only inside the editor's preview.
+      if (book && window.parent === window) {
+        $('booklet').hidden = true;
+        document.body.classList.remove('kind-puzzles');
+        setStatus('Puzzle booklets are not shared by link. Ask the organiser for the PDF.', true);
+        return;
+      }
+      document.body.classList.toggle('kind-puzzles', book);
+      applyMode(h);
+      model = await (book ? buildPuzzleBook : build)(data, { onProgress: (i, n) => setStatus(`Drawing puzzles ${i} / ${n}…`) });
     } catch (e) {
       $('booklet').hidden = true;
       setStatus('This link could not be read: ' + e.message, true);
       return;
     }
+    if (h.d !== lastData) return;                      // a newer link came in while drawing
     const c = model.d.contest;
-    document.title = [model.seriesName, c.ep ? `Ep ${c.ep}` : '', c.title].filter(Boolean).join(' · ') + ' · Instruction Booklet';
+    document.title = [model.seriesName, c.ep ? `Ep ${c.ep}` : '', c.title].filter(Boolean).join(' · ') + (book ? ' · Puzzle Booklet' : ' · Instruction Booklet');
     $('bar-title').textContent = [model.seriesName, c.title].filter(Boolean).join(' · ');
-    setPaper(model.d.layout.paper, footText(model));
-    $('booklet').innerHTML = renderBooklet(model);
+    if (book) setSheetPaper(model.paper); else setPaper(model.d.layout.paper, footText(model));
+    $('booklet').innerHTML = book ? '' : renderBooklet(model);
     $('booklet').hidden = false;
     setStatus('');
+    // Sizes are final only once fonts and pictures are in.
+    await Promise.all([document.fonts?.ready, ...[...$('booklet').querySelectorAll('.card img')].map((i) => i.decode().catch(() => {}))]);
+    if (h.d !== lastData) return;                      // a newer link came in while waiting
+    if (book) {
+      $('booklet').style.zoom = '';                    // measure at full size
+      layoutSheets($('booklet'), model);               // first pass loads the fonts it uses
+      await Promise.all([document.fonts?.ready, ...[...$('booklet').querySelectorAll('img')].map((i) => i.decode().catch(() => {}))]);
+      if (h.d !== lastData) return;
+      model.warn.push(...layoutSheets($('booklet'), model));
+      fitPages();
+    } else paginate($('booklet'));
     $('print').disabled = false;
     $('docx').disabled = false;
     // From the editor's Download menu: start the download straight away (once; not again on reload).
@@ -92,14 +125,14 @@ async function show() {
       if (h.get === 'pdf') { await document.fonts?.ready; setTimeout(() => window.print(), 300); }
       if (h.get === 'docx') $('docx').click();
     }
-    window.parent !== window && window.parent.postMessage({ type: 'instruction-booklet:ready', warnings: model.warn }, '*');
+    window.parent !== window && window.parent.postMessage({ type: 'instruction-booklet:ready', warnings: model.warn, d: h.d }, '*');
   }
   if (h.s) document.getElementById(h.s)?.scrollIntoView();
 }
 
 $('print').addEventListener('click', () => window.print());
 
-// Word file: drawn from the Download-mode pages (solutions at the end), whatever mode is on screen.
+// Word file: drawn from the Download-mode pages, whatever mode is on screen.
 $('docx').addEventListener('click', async () => {
   const btn = $('docx'), b = $('booklet'), body = document.body;
   const wasView = body.classList.contains('mode-view'), zoom = b.style.zoom;
@@ -123,5 +156,4 @@ $('docx').addEventListener('click', async () => {
 });
 // Mode links change the hash: a history entry, so Back works.
 window.addEventListener('hashchange', show);
-// Details open in print: show solutions inside cards are hidden anyway; nothing to do.
 show();

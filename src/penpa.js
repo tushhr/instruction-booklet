@@ -45,10 +45,35 @@ function frame() {
   return framePromise;
 }
 
+// The part of a Penpa link that matters is the puzzle itself, after "p=".  The site in front does not: a link
+// from any Penpa (public, Logic Masters India, …) works.
 export function penpaQuery(link) {
-  const m = String(link || '').trim().match(/[?#](m=[\s\S]*)$/);
-  if (!m) throw new Error('Not a full Penpa link. Short links (tinyurl, LMI /s/) cannot be read; paste the full penpa-edit link.');
-  return m[1].replace(/&+$/, '');
+  const s = String(link || '').trim();
+  if (!/(^|[?#&])p=/.test(s)) throw new Error('This link has no puzzle in it (nothing after “&p=”). Short links cannot be read; paste the full Penpa link.');
+  const start = s.search(/[?#]/);
+  const kv = s.slice(start + 1).split(/[&?#]/).filter(Boolean).map((x) => { const i = x.indexOf('='); return i < 0 ? [x, ''] : [x.slice(0, i), x.slice(i + 1)]; });
+  const get = (k) => kv.find(([n]) => n === k)?.[1];
+  let p = get('p');
+  if (/%[0-9a-f]{2}/i.test(p)) try { p = decodeURIComponent(p); } catch { /* checked below */ }
+  p = p.replace(/\s/g, '+');
+  if (!/^[A-Za-z0-9+/]{16,}=*$/.test(p)) throw new Error('The part after “&p=” in this Penpa link is not valid. Is the link complete?');
+  return [`m=${get('m') || 'edit'}`, `p=${p}`, ...kv.filter(([k]) => k !== 'm' && k !== 'p').map(([k, v]) => (v ? `${k}=${v}` : k))].join('&');
+}
+
+// Unpack the puzzle, to be sure it is one: Penpa keeps it as deflated text that starts with the grid type.
+export async function checkPenpa(link) {
+  const q = penpaQuery(link);
+  let text = '';
+  try {
+    const bytes = Uint8Array.from(atob(/(?:^|&)p=([^&]*)/.exec(q)[1]), (c) => c.charCodeAt(0));
+    text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  } catch { /* not a puzzle */ }
+  if (!/^\w+,/.test(text)) throw new Error('The part after “&p=” in this Penpa link is not a valid puzzle. Is the link complete?');
+  // Edit and solve links pack different things, and Penpa hangs when "m=" says the wrong one: read it from the
+  // puzzle.  A solve link's third line is parts joined by "~"; an edit link's is one object.
+  const modeLine = text.split('\n')[2] || '';
+  const m = /^\[.*?\]~/.test(modeLine) ? 'solve' : modeLine.startsWith('{') ? 'edit' : null;
+  return m ? q.replace(/^m=[^&]*/, `m=${m}`) : q;
 }
 
 function geometry(pu) {
@@ -92,7 +117,7 @@ export function render(link, keys = {}, { solved = false } = {}) {
   const id = link + '|' + JSON.stringify(keys) + (solved ? '|solved' : '');
   if (results.has(id)) return results.get(id);
   const job = queue.then(async () => {
-    const q = penpaQuery(link);
+    const q = await checkPenpa(link);
     const w = await frame();
     const prev = w.pu;
     // Penpa reports a broken link as an uncaught error inside its frame: catch it and fail fast.
@@ -146,8 +171,26 @@ export function render(link, keys = {}, { solved = false } = {}) {
   return job;
 }
 
-// Scale an SVG so one cell = `cell` px.  `unpad` removes the half-cell border the library pipeline adds.
-export function scaleSvg(svgText, cellPx, cell, { unpad = false, label = '' } = {}) {
+// Text colour -> black when it is a real colour (Penpa's blue answers), unless `keep` has it.
+function blackText(el, keep) {
+  for (const t of el.querySelectorAll('text')) {
+    const f = t.getAttribute('fill') || '';
+    if (keep.has(f)) continue;
+    const hex = /^#([0-9a-f]{6})$/i.exec(f);
+    const rgb = hex ? [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) : (/^rgb\(/.test(f) ? f.match(/\d+/g).slice(0, 3).map(Number) : null);
+    if (rgb && Math.max(...rgb) - Math.min(...rgb) > 60) t.setAttribute('fill', '#000000');
+  }
+}
+
+// The text colours a drawing uses: a clue that is coloured in the puzzle stays so in the solution.
+export const textFills = (svgText) => new Set([...String(svgText || '').matchAll(/<text\b[^>]*?\sfill="([^"]+)"/g)].map((m) => m[1]));
+
+// Scale an SVG: with `fit`, so its longer side is `fit` px; otherwise so one cell = `cell` px.
+export const scaleFactor = (w, h, cellPx, { fit = 0, cell = 36 }) => (fit ? fit / Math.max(w, h) : cell / cellPx);
+
+// `unpad` removes the half-cell border the library pipeline adds.  `black`: a Set of text colours to keep;
+// every other coloured text turns black.
+export function scaleSvg(svgText, cellPx, size, { unpad = false, label = '', black = null } = {}) {
   const el = new DOMParser().parseFromString(svgText, 'image/svg+xml').documentElement;
   if (el.nodeName !== 'svg') throw new Error('Not an SVG');
   let w = parseFloat(el.getAttribute('width')), h = parseFloat(el.getAttribute('height'));
@@ -157,10 +200,11 @@ export function scaleSvg(svgText, cellPx, cell, { unpad = false, label = '' } = 
     vb = [vb[0] + p, vb[1] + p, vb[2] - 2 * p, vb[3] - 2 * p];
   }
   el.setAttribute('viewBox', vb.join(' '));
-  const k = cell / cellPx;
+  const k = scaleFactor(vb[2], vb[3], cellPx, size);
   el.setAttribute('width', (vb[2] * k).toFixed(1));
   el.setAttribute('height', (vb[3] * k).toFixed(1));
   el.setAttribute('role', 'img');
   if (label) el.setAttribute('aria-label', label);
+  if (black) blackText(el, black);
   return new XMLSerializer().serializeToString(el);
 }

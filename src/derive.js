@@ -4,7 +4,7 @@
 import { withDefaults, SERIES, ORGANIZER } from './defaults.js';
 import { loadEntry, DIGIT_KEY } from './library.js';
 import { fill, parseSize } from './rules.js';
-import { render as penpaRender, scaleSvg } from './penpa.js';
+import { render as penpaRender, scaleSvg, textFills } from './penpa.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -31,13 +31,12 @@ const bytesOf = (s) => (String(s || '').startsWith('data:') ? s.length : 0);
 export const isX = (v) => /^\s*x\s*$/i.test(String(v ?? ''));
 const list = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 
+// Only says something when the contest puzzles are another size than the example.
 export function exampleCaption(exampleSize, sizes) {
   const ex = parseSize(exampleSize)?.text;
   const uniq = [...new Set(sizes.map((s) => parseSize(s)?.text).filter(Boolean))];
-  if (!ex) return '';
-  if (!uniq.length || (uniq.length === 1 && uniq[0] === ex)) return `Example (${ex})`;
-  if (uniq.length === 1) return `Example shown in ${ex}. The contest ${sizes.length > 1 ? 'puzzles are' : 'puzzle is'} ${uniq[0]}.`;
-  return `Example shown in ${ex}. Contest puzzles are ${list(uniq)}; see the points table.`;
+  if (!ex || !uniq.length || (uniq.length === 1 && uniq[0] === ex)) return '';
+  return `Example (${ex}). Contest ${sizes.length > 1 ? 'puzzles' : 'puzzle'}: ${uniq.join(', ')}`;
 }
 
 function threadLink(t) {
@@ -56,12 +55,40 @@ export function keyString(keys, sep) {
   return Object.keys(keys).sort().map((l) => keys[l].answer).filter(Boolean).join(sep);
 }
 
+// Where a key is read from: "Row 3, left to right".  Empty when the key is not one line of the grid.
+export function keyFrom(k) {
+  if (!k?.index) return '';
+  return k.line === 'row' ? `Row ${k.index}, ${k.reverse ? 'right to left' : 'left to right'}`
+    : `Column ${k.index}, ${k.reverse ? 'bottom to top' : 'top to bottom'}`;
+}
+
+// The example's answer, one box per key: [{ label: 'A', answer, from }].  A typed answer is split at the
+// separator and lettered A, B, …
+export function answerBoxes(keys, keyText, sep) {
+  const read = Object.keys(keys).sort().filter((l) => keys[l].answer);
+  if (read.length) return read.map((l) => ({ label: l, answer: keys[l].answer, from: keyFrom(keys[l]) }));
+  const parts = (sep ? String(keyText || '').split(sep) : [String(keyText || '')]).map((x) => x.trim()).filter(Boolean);
+  return parts.map((answer, i) => ({ label: String.fromCharCode(65 + i), answer, from: '' }));
+}
+
+// Names and logos of the series and the organiser.
+export function brand(d) {
+  const c = d.contest, series = SERIES[c.series] || { name: c.series || '', logo: null };
+  return {
+    sudoku: !c.seriesName && series.library === 'sudoku',
+    seriesName: c.seriesName || series.name,
+    seriesLogo: c.logo || (c.seriesName ? null : series.logo),
+    seriesWords: c.seriesName ? null : series.words || null,
+    seriesMarkOnly: !c.logo && !c.seriesName && !!series.mark,   // logo is a symbol: print the name beside it
+    organizer: c.showOrganizer === false ? null : ORGANIZER
+  };
+}
+
 export async function build(raw, { onProgress } = {}) {
   const d = withDefaults(raw);
   const warn = [];
   const c = d.contest;
-  const series = SERIES[c.series] || { name: c.series || '', logo: null };
-  const cell = +d.layout.cell || 36;
+  const size = { fit: +d.layout.fit || 204 };          // every example drawing has the same size
 
   // --- puzzles and their numbers
   const puzzles = [...d.puzzles].sort((a, b) => (+a.no || 0) - (+b.no || 0));
@@ -118,11 +145,11 @@ export async function build(raw, { onProgress } = {}) {
         const r = await penpaRender(link, t.penpa ? keyInput(t.keys) : {});
         // penpa's drawing area can include clue rows (Sudokurve, Overlapping); the library knows the real size
         tp.exampleSize = t.exampleSize || (t.penpa ? r.size : lib?.size) || r.size;
-        tp.example = scaleSvg(r.puzzleSvg, r.cellPx, cell, { label: `${tp.name} example` });
+        tp.example = scaleSvg(r.puzzleSvg, r.cellPx, size, { label: `${tp.name} example` });
         tp.solverLink = t.solveLink || (t.penpa ? r.solverLink : (lib.solverLink || r.solverLink));
-        if (tp.solverLink.length > 120) warn.push(`${label()}: the online solve link is very long to print. Paste a short link (tinyurl or LMI) in "Short solve link".`);
+        if (tp.solverLink.length > 120) warn.push(`${label()}: the online solve link is too long to print, so only the words “Penpa link” are shown. Paste a short link (tinyurl or LMI) in "Short solve link".`);
         if (t.penpa) {
-          if (r.solutionSvg) tp.solution = scaleSvg(r.solutionSvg, r.cellPx, cell, { label: `${tp.name} example solution` });
+          if (r.solutionSvg) tp.solution = scaleSvg(r.solutionSvg, r.cellPx, size, { black: textFills(r.puzzleSvg), label: `${tp.name} example solution` });
           else if (!t.solutionImg && !t.solutionPenpa) warn.push(`${label()}: the Penpa link has no answer layer, so there is no solution image or key. Use the edit link with the answer entered in Solution mode.`);
           tp.keys = r.keys;
           if (t.keys && Object.keys(t.keys).length && !Object.keys(r.keys).length) warn.push(`${label()}: the A/B key lines are outside the grid.`);
@@ -131,9 +158,9 @@ export async function build(raw, { onProgress } = {}) {
         } else {
           tp.keys = lib.keys;
           const psvg = await pre[i].puzzleSvg;
-          if (psvg) tp.example = scaleSvg(psvg, r.cellPx, cell, { unpad: true, label: `${tp.name} example` });
+          if (psvg) tp.example = scaleSvg(psvg, r.cellPx, size, { unpad: true, label: `${tp.name} example` });
           const svg = await pre[i].svg;
-          if (svg) tp.solution = scaleSvg(svg, r.cellPx, cell, { unpad: true, label: `${tp.name} example solution` });
+          if (svg) tp.solution = scaleSvg(svg, r.cellPx, size, { black: textFills(psvg || r.puzzleSvg), unpad: true, label: `${tp.name} example solution` });
         }
       } catch (e) {
         warn.push(`${label()}: ${e.message}`);
@@ -145,7 +172,7 @@ export async function build(raw, { onProgress } = {}) {
     if (!t.lib && t.solutionPenpa) {
       try {
         const r = await penpaRender(t.solutionPenpa, keyInput(t.keys), { solved: true });
-        tp.solution = scaleSvg(r.solutionSvg || r.puzzleSvg, r.cellPx, cell, { label: `${tp.name} example solution` });
+        tp.solution = scaleSvg(r.solutionSvg || r.puzzleSvg, r.cellPx, size, { black: textFills(r.solutionSvg ? r.puzzleSvg : ''), label: `${tp.name} example solution` });
         if (!Object.values(tp.keys).some((k) => k.answer)) tp.keys = r.keys;
         if (!tp.exampleSize) tp.exampleSize = r.size;
         if (Object.values(r.keys).some((k) => /[?X]/.test(k.answer))) warn.push(`${label()}: some key cells in the solution Penpa link are empty or shaded; check the answer key.`);
@@ -166,6 +193,7 @@ export async function build(raw, { onProgress } = {}) {
     tp.ruleNote = filled.note;
     tp.caption = exampleCaption(tp.exampleSize, tp.sizes);
     tp.keyText = keyString(tp.keys, d.keys.separator) || (t.lib ? '' : String(t.answer || '').trim());
+    tp.answers = answerBoxes(tp.keys, tp.keyText, d.keys.separator);
     if (!t.lib && t.answer && Object.keys(tp.keys).some((l) => tp.keys[l].answer) && String(t.answer).trim() !== tp.keyText)
       warn.push(`${label()}: the typed answer key is ${t.answer} but the Penpa solution gives ${tp.keyText}. The Penpa one is used.`);
     const uniqSizes = [...new Set(tp.sizes.map((x) => parseSize(x)?.text).filter(Boolean))];
@@ -189,12 +217,8 @@ export async function build(raw, { onProgress } = {}) {
 
   const penalty = d.scoring.penalty.map(Number);
   return {
-    d, warn, cell,
-    seriesName: c.seriesName || series.name,
-    seriesLogo: c.logo || (c.seriesName ? null : series.logo),
-    seriesWords: c.seriesName ? null : series.words || null,
-    seriesMarkOnly: !c.logo && !c.seriesName && !!series.mark,   // logo is a symbol: print the name beside it
-    organizer: c.showOrganizer === false ? null : ORGANIZER,
+    d, warn, fit: size.fit,
+    ...brand(d),
     dates: dateRange(c.start, c.end),
     links: {
       submission: subTpl.includes('{code}') ? (c.code ? subTpl.replace('{code}', c.code) : '') : subTpl,
@@ -202,7 +226,6 @@ export async function build(raw, { onProgress } = {}) {
       faq: d.links.faq, register: d.links.register, onlineFaq: d.links.onlineFaq
     },
     total, pointsTBD, count: puzzles.length, rows: rows.map((r) => (isX(r.pts) ? { ...r, pts: 'x' } : r)), types,
-    penaltyRows: [{ after: 0, pct: 100 }, ...penalty.map((p, i) => ({ after: i + 1, pct: p }))],
-    keyDemo: types.find((t) => t.solution && Object.keys(t.keys).length && !t.solution.startsWith('<img') && t.keyText) || null
+    penaltyRows: [{ after: 0, pct: 100 }, ...penalty.map((p, i) => ({ after: i + 1, pct: p }))]
   };
 }
