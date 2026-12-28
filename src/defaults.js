@@ -16,6 +16,7 @@ export const ORGANIZER = { name: 'Logic Masters India', logo: LOGOS + 'lmi-mark.
 
 export const DEFAULTS = {
   v: 1,
+  kind: 'instructions',                             // or 'puzzles': the puzzle booklet (puzzlebook.js)
   lib: { puzzle: 'main', sudoku: 'main' },          // library commits; pin them before publishing
   contest: {
     series: 'SM', seriesName: null, ep: null, title: '', authors: [],
@@ -47,7 +48,13 @@ export const DEFAULTS = {
     automation: true                                  // unused: the booklet-tool line is always shown
   },
   version: { n: 1, changes: [] },
-  layout: { cell: 36, paper: 'letter', sizeInTitle: false },   // old global default; each type now has its own sizeInTitle
+  layout: {
+    fit: 204,                                         // px: the longer side of every example grid, outside clues included
+    paper: 'letter',
+    sizeInTitle: false                                // old global default; each type now has its own sizeInTitle
+  },
+  // Puzzle booklet only.  paper: a4, letter, a3 or custom (w x h mm).  cell: mm; a puzzle may have its own.
+  pb: { paper: 'a4', w: 210, h: 297, cell: 10, cover: false, rules: true, keyFormat: true },
   theme: { heading: '' },                             // heading colour (#rrggbb); empty = the usual near-black
   types: [],
   puzzles: [],
@@ -201,5 +208,17 @@ export const TEMPLATES = {
   ISC: { label: 'Indian Sudoku Championship', data: ISC_TEMPLATE },
   monthly: { label: 'Monthly contest', data: MONTHLY_TEMPLATE }
 };
+
+// The same start for a puzzle booklet: the series, and its library types; the setter adds the Penpa links.
+export function puzzleTemplate(key) {
+  const { contest, links, types, puzzles } = structuredClone(TEMPLATES[key].data);
+  const keep = types.filter((t) => t.lib), ids = new Set(keep.map((t) => t.id));
+  const onSite = key === 'IPC' || key === 'ISC';      // solved on paper in a hall: a cover with a name box, no answer keys
+  return {
+    v: 1, kind: 'puzzles', contest, ...(links ? { links } : {}), types: keep,
+    puzzles: puzzles.filter((p) => ids.has(p.type)),
+    ...(onSite ? { pb: { cover: true, keyFormat: false } } : {})
+  };
+}
 
 export const TEMPLATE = SM_TEMPLATE;
