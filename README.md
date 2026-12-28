@@ -22,11 +22,26 @@ opening the editor again lets you continue it.
 | Link | What it shows |
 | --- | --- |
 | `…/instruction-booklet/#d=…` | **View:** the booklet as pages, for reading online. |
-| `…&mode=print` | **Download:** print layout with solutions at the end, and a **Print / Save as PDF** button. |
+| `…&mode=print` | **Download:** print layout, and a **Print / Save as PDF** button. |
 | `…&embed=1` | **Embed:** no top bar, for putting the booklet inside another page (e.g. a contest page). |
 
 **Download → PDF** is the one to use. **Download → Word** gives an editable `.docx`; use it only if you want to
 add something of your own (an extra front page, logos), since the layout can shift in Word.
+
+## Puzzle booklet
+
+The start page makes two kinds of booklet. A **puzzle booklet** holds the contest puzzles themselves and is only ever
+a PDF. It has no link: it stays in the browser it was made in.
+
+- **Puzzle types** give the name, rule and answer key format, from the library or typed.
+- **Puzzles:** every grid is drawn from the setter's own Penpa link. A link from any Penpa site works, as long as
+  the puzzle after `&p=` is complete. Short links cannot be read.
+- **Page:** A4, Letter, A3 or any size in mm; the cell size in mm (a puzzle can have its own); cover, rules and
+  answer key format on or off.
+
+**Download PDF** can lock the file with a password. It is encrypted with AES-256 in the browser, so neither the puzzles
+nor the password are sent anywhere, and the password is not saved. The locked PDF holds pictures of the pages at print
+resolution. Solutions are never printed.
 
 ## Templates
 
