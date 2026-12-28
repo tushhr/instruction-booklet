@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { penpaQuery, checkPenpa } from '../src/penpa.js';
+import { penpaQuery, checkPenpa, unpadBox } from '../src/penpa.js';
 
 const p = deflateRawSync('square,9,9,38,0,1,1,418,418,85,85\n[0,0,0,0]\n').toString('base64');
 const want = `m=edit&p=${p}`;
@@ -21,4 +21,8 @@ assert.equal(await checkPenpa(`https://a.b/#p=${sol}`), `m=solve&p=${sol}`);
 for (const l of ['', 'https://logicmastersindia.com/s/abc-def', 'https://a.b/#m=edit&p=', 'https://a.b/#m=edit&p=hello',
   `https://a.b/#m=edit&p=${p.slice(0, 20)}`, `https://a.b/#m=edit&p=${Buffer.from('not a puzzle at all').toString('base64')}`])
   await assert.rejects(checkPenpa(l), l);
+
+// Library SVGs: the pipeline's border goes, an SVG straight from Penpa is left whole.
+assert.deepEqual(unpadBox([-19, -19, 383.6, 383.2]).map((n) => +n.toFixed(3)), [0, 0, 345.6, 345.2]);
+assert.deepEqual(unpadBox([0, 0, 486.8, 490]), [0, 0, 486.8, 490]);
 console.log('penpa links ok');

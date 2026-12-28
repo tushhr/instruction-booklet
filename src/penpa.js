@@ -188,17 +188,21 @@ export const textFills = (svgText) => new Set([...String(svgText || '').matchAll
 // Scale an SVG: with `fit`, so its longer side is `fit` px; otherwise so one cell = `cell` px.
 export const scaleFactor = (w, h, cellPx, { fit = 0, cell = 36 }) => (fit ? fit / Math.max(w, h) : cell / cellPx);
 
-// `unpad` removes the half-cell border the library pipeline adds.  `black`: a Set of text colours to keep;
+// The library pipeline adds a border by growing the viewBox outwards, so it starts below zero by the border's width.
+// An SVG exported straight from Penpa starts at 0 and has no border to remove.
+export function unpadBox([x, y, w, h]) {
+  const px = Math.max(0, -x), py = Math.max(0, -y);
+  return [x + px, y + py, w - 2 * px, h - 2 * py];
+}
+
+// `unpad` removes the border the library pipeline adds, if there is one.  `black`: a Set of text colours to keep;
 // every other coloured text turns black.
 export function scaleSvg(svgText, cellPx, size, { unpad = false, label = '', black = null } = {}) {
   const el = new DOMParser().parseFromString(svgText, 'image/svg+xml').documentElement;
   if (el.nodeName !== 'svg') throw new Error('Not an SVG');
   let w = parseFloat(el.getAttribute('width')), h = parseFloat(el.getAttribute('height'));
   let vb = (el.getAttribute('viewBox') || `0 0 ${w} ${h}`).split(/[\s,]+/).map(Number);
-  if (unpad) {
-    const p = cellPx / 2;
-    vb = [vb[0] + p, vb[1] + p, vb[2] - 2 * p, vb[3] - 2 * p];
-  }
+  if (unpad) vb = unpadBox(vb);
   el.setAttribute('viewBox', vb.join(' '));
   const k = scaleFactor(vb[2], vb[3], cellPx, size);
   el.setAttribute('width', (vb[2] * k).toFixed(1));
