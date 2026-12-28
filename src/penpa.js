@@ -60,15 +60,38 @@ export function penpaQuery(link) {
   return [`m=${get('m') || 'edit'}`, `p=${p}`, ...kv.filter(([k]) => k !== 'm' && k !== 'p').map(([k, v]) => (v ? `${k}=${v}` : k))].join('&');
 }
 
+const TIMER = /^(undefined|\d+(:\d+){3,4})$/;
+
+// Logic Masters India's Penpa packs two things that public Penpa stops on.  Returns the text without them.
+export function publicText(text, solvedup = false) {
+  const lines = text.split('\n');
+  // Its own settings follow the 21 shared ones.  Public Penpa expects a packed background image there, never a plain true/false.
+  const head = lines[0].split(',');
+  if (/^(true|false)$/.test(head[21] || '')) lines[0] = head.slice(0, 21).join(',');
+  // A copy saved while solving has the time before the answer-check settings, and a "comp" mark after them.  Penpa
+  // reads that only with "l=solvedup"; an edit link has the settings first, then a placeholder.
+  if (!solvedup && TIMER.test(lines[7] || '') && (lines[8] || '').startsWith('{')) lines.splice(7, 2, lines[8], '"x"');
+  return lines.join('\n');
+}
+
+async function pack(text) {
+  const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
 // Unpack the puzzle, to be sure it is one: Penpa keeps it as deflated text that starts with the grid type.
 export async function checkPenpa(link) {
-  const q = penpaQuery(link);
+  let q = penpaQuery(link);
   let text = '';
   try {
     const bytes = Uint8Array.from(atob(/(?:^|&)p=([^&]*)/.exec(q)[1]), (c) => c.charCodeAt(0));
     text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
   } catch { /* not a puzzle */ }
   if (!/^\w+,/.test(text)) throw new Error('The part after “&p=” in this Penpa link is not a valid puzzle. Is the link complete?');
+  const clean = publicText(text, /(?:^|&)l=solvedup(?:&|$)/.test(q));
+  if (clean !== text) { const p = await pack(clean); q = q.replace(/(^|&)p=[^&]*/, (_, sep) => `${sep}p=${p}`); }
   // Edit and solve links pack different things, and Penpa hangs when "m=" says the wrong one: read it from the
   // puzzle.  A solve link's third line is parts joined by "~"; an edit link's is one object.
   const modeLine = text.split('\n')[2] || '';
@@ -121,16 +144,19 @@ export function render(link, keys = {}, { solved = false } = {}) {
     const w = await frame();
     const prev = w.pu;
     // Penpa reports a broken link as an uncaught error inside its frame: catch it and fail fast.
-    let broken = null;
+    let broken = null, failed = null;
     const onErr = (e) => { broken = e.reason || e.error || e.message || 'error'; };
     w.addEventListener('error', onErr);
     w.addEventListener('unhandledrejection', onErr);
     try {
-      try { w.load(q); } catch (e) { broken = e; }
+      // load() is async: most failures come back through its promise.
+      try { Promise.resolve(w.load(q)).catch((e) => { failed = e || 'error'; }); } catch (e) { broken = e; }
       await waitFor(() => {
         if (broken) throw Object.assign(new Error('Penpa could not read this link (is it complete?)'), { abort: true });
         // load() always makes a new pu; the old one staying means penpa failed on this link
-        return w.pu && w.pu !== prev && w.pu.nx > 0 && w.pu.point && w.pu.point.length;
+        if (w.pu && w.pu !== prev && w.pu.nx > 0 && w.pu.point && w.pu.point.length) return true;
+        if (failed) throw Object.assign(new Error(`Penpa could not read this link: ${failed.message || failed}`), { abort: true });
+        return false;
       }, 8000, 'loading the puzzle').catch((e) => {
         if (e.abort) throw e;
         throw new Error('Penpa could not read this link. Is it the complete penpa-edit link?');
