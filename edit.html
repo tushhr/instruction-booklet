@@ -175,6 +175,10 @@
       margin: 0 0 4px;
     }
 
+    #start h2.second {
+      margin-top: 36px;
+    }
+
     #start .sub {
       color: var(--muted);
       margin: 0 0 16px;
@@ -331,10 +335,8 @@
 
     .drawer .label {
       margin: 22px 0 4px;
-      font-size: 11px;
+      font-size: 13px;
       font-weight: 700;
-      letter-spacing: .12em;
-      text-transform: uppercase;
       color: var(--muted);
     }
 
@@ -587,9 +589,7 @@
     }
 
     h3 {
-      font-size: 12px;
-      letter-spacing: .08em;
-      text-transform: uppercase;
+      font-size: 14px;
       color: var(--muted);
       margin: 28px 0 10px;
       font-weight: 600;
@@ -864,6 +864,27 @@
       width: 100%;
     }
 
+    .pbrow {
+      padding: 4px 0 12px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .pblink {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 84px;
+      gap: 8px;
+      padding: 6px 0 0 24px;
+    }
+
+    /* a puzzle booklet has only its PDF: no online view, no Word, no link */
+    .kind-puzzles .pbar .seg,
+    .kind-puzzles .ib-only,
+    .kind-puzzles [data-act="copy"],
+    body:not(.kind-puzzles) .book-only {
+      display: none;
+    }
+
     .prow.dragging {
       opacity: .4;
     }
@@ -1103,7 +1124,8 @@
       display: none;
     }
 
-    #ask {
+    #ask,
+    #pdfask {
       border: 1px solid var(--ink);
       border-radius: 8px;
       padding: 18px 20px;
@@ -1111,22 +1133,44 @@
       box-shadow: 0 10px 40px rgba(0, 0, 0, .25);
     }
 
-    #ask::backdrop {
+    #ask::backdrop,
+    #pdfask::backdrop {
       background: rgba(0, 0, 0, .35);
     }
 
-    #ask p {
+    #ask p,
+    #pdfask p {
       margin: 0 0 14px;
       white-space: pre-line;
     }
 
-    #ask input {
+    #ask input,
+    #pdfask input {
       font: 13px ui-monospace, monospace;
       padding: 8px;
       margin-bottom: 14px;
     }
 
-    #ask .btns {
+    #pdfask p {
+      white-space: normal;
+    }
+
+    #pdfask label {
+      font-weight: 600;
+    }
+
+    #pdfask input {
+      width: 100%;
+      margin-top: 4px;
+      font-size: 15px;
+    }
+
+    #pdfask .btns {
+      flex-wrap: wrap;
+    }
+
+    #ask .btns,
+    #pdfask .btns {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
@@ -1281,14 +1325,14 @@
 
   <!-- ================= start: continue, or pick a template ================= -->
   <section id="start" hidden>
-    <h1>Instruction Booklet</h1>
-    <div class="resume" id="resume" hidden>
-      <div>Continue <b id="resume-title"></b> <span class="muted" id="resume-meta"></span></div>
-      <button type="button" class="primary" id="resume-go">Continue</button>
-    </div>
-    <h2>Start a new booklet</h2>
-    <p class="sub">Pick your series. Rules, scoring, points and logo come filled in.</p>
+    <h1>Booklets</h1>
+    <div id="resumes"></div>
+    <h2>Instruction booklet</h2>
+    <p class="sub">Rules, examples and solutions. Pick your series to start a new one.</p>
     <div class="cards" id="cards"></div>
+    <h2 class="second">Puzzle booklet</h2>
+    <p class="sub">The contest puzzles, ready to print. Pick your series to start a new one.</p>
+    <div class="cards" id="book-cards"></div>
     <p class="openlink">Have a booklet link? <button type="button" data-act="open-link">Open it</button></p>
     <div data-footer></div>
   </section>
@@ -1311,11 +1355,10 @@
           <li><button type="button" data-act="open-link">Open a booklet link…</button></li>
         </ul>
       </div>
-      <div class="menu">
+      <div class="menu ib-only">
         <button type="button" data-menu="dl" aria-haspopup="true" aria-expanded="false">Download ▾</button>
         <ul id="menu-dl" hidden>
-          <li><button type="button" data-act="dl-pdf"><b>PDF</b> <span class="rec">Recommended</span><small>Print
-                layout, solutions at the end. Use this one.</small></button></li>
+          <li><button type="button" data-act="dl-pdf"><b>PDF</b> <span class="rec">Recommended</span><small>Print layout. Use this one.</small></button></li>
           <li>
             <hr>
           </li>
@@ -1325,6 +1368,7 @@
         </ul>
       </div>
       <button type="button" class="primary" id="copy" data-act="copy">Copy link</button>
+      <button type="button" class="primary book-only" data-act="pb-pdf">Download PDF</button>
     </header>
 
     <nav class="secs" role="tablist" id="secs"></nav>
@@ -1357,6 +1401,7 @@
     <div class="mbar">
       <button type="button" data-act="pv-open">Preview ▴</button>
       <button type="button" class="primary" data-act="copy">Copy link</button>
+      <button type="button" class="primary book-only" data-act="pb-pdf">Download PDF</button>
     </div>
   </div>
 
@@ -1393,6 +1438,24 @@
       <div class="btns">
         <button type="submit" value="cancel" id="ask-cancel">Cancel</button>
         <button type="submit" value="ok" id="ask-ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="pdfask" aria-labelledby="pdf-title">
+    <form method="dialog" id="pdf-form">
+      <p><b id="pdf-title">Download PDF</b></p>
+      <label>Password
+        <input id="pdf-pw" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></label>
+      <p class="muted small">The PDF is encrypted with AES-256 and opens only with this password. It is not saved: if it is
+        lost, make the PDF again here.</p>
+      <p class="err small" id="pdf-err" role="status"></p>
+      <p class="err small" id="pdf-warn"></p>
+      <div class="btns">
+        <button type="button" id="pdf-make" style="margin-right:auto">Make a strong password</button>
+        <button type="submit" value="cancel">Cancel</button>
+        <button type="submit" value="open">Without password</button>
+        <button type="submit" value="lock" class="primary">Protect and download</button>
       </div>
     </form>
   </dialog>
