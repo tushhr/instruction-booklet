@@ -654,6 +654,7 @@
 
     .chk {
       display: flex;
+      flex-direction: row;
       gap: 8px;
       align-items: center;
       font-size: 13.5px;
@@ -802,6 +803,16 @@
       align-items: center;
       flex-wrap: wrap;
       margin-top: 4px;
+    }
+
+    .tobook {
+      display: flex;
+      gap: 6px 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
     }
 
     .total {
@@ -1330,6 +1341,8 @@
                 ISC, Monthly</small></button></li>
           <li><button type="button" data-act="new-blank">Blank booklet <small>Any contest, no LMI
                 branding</small></button></li>
+          <li class="ib-only"><button type="button" data-act="to-book">Puzzle booklet from this one <small>Same contest, types
+                and points. Add only the puzzle links.</small></button></li>
           <li><button type="button" data-act="open-link">Open a booklet link…</button></li>
         </ul>
       </div>
@@ -1345,7 +1358,7 @@
                 there.</small></button></li>
         </ul>
       </div>
-      <button type="button" class="primary" id="copy" data-act="copy">Copy link</button>
+      <button type="button" class="primary" id="copy" data-act="copy">Share link</button>
       <button type="button" class="primary book-only" data-act="pb-pdf">Download PDF</button>
     </header>
 
@@ -1378,7 +1391,7 @@
 
     <div class="mbar">
       <button type="button" data-act="pv-open">Preview ▴</button>
-      <button type="button" class="primary" data-act="copy">Copy link</button>
+      <button type="button" class="primary" data-act="copy">Share link</button>
       <button type="button" class="primary book-only" data-act="pb-pdf">Download PDF</button>
     </div>
   </div>

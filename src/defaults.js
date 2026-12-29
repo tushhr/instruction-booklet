@@ -50,6 +50,7 @@ export const DEFAULTS = {
   version: { n: 1, changes: [] },
   layout: {
     fit: 204,                                         // px: the longer side of every example grid, outside clues included
+    cell: null,                                       // mm: one cell of every example, instead of fit; a type may have its own
     paper: 'letter',
     sizeInTitle: false                                // old global default; each type now has its own sizeInTitle
   },
@@ -209,15 +210,31 @@ export const TEMPLATES = {
   monthly: { label: 'Monthly contest', data: MONTHLY_TEMPLATE }
 };
 
+// IPC and ISC are solved on paper in a hall: a cover with a name box, no answer keys.
+const bookPages = (series) => (series === 'IPC' || series === 'ISC' ? { pb: { cover: true, keyFormat: false } } : {});
+
 // The same start for a puzzle booklet: the series, and its library types; the setter adds the Penpa links.
 export function puzzleTemplate(key) {
   const { contest, links, types, puzzles } = structuredClone(TEMPLATES[key].data);
   const keep = types.filter((t) => t.lib), ids = new Set(keep.map((t) => t.id));
-  const onSite = key === 'IPC' || key === 'ISC';      // solved on paper in a hall: a cover with a name box, no answer keys
   return {
     v: 1, kind: 'puzzles', contest, ...(links ? { links } : {}), types: keep,
     puzzles: puzzles.filter((p) => ids.has(p.type)),
-    ...(onSite ? { pb: { cover: true, keyFormat: false } } : {})
+    ...bookPages(key)
+  };
+}
+
+// A puzzle booklet for the same contest as an instruction booklet: its details, types (names, rules, answer key
+// formats) and puzzles (numbers, sizes, points).  Only the contest puzzles' own Penpa links are missing: the ones
+// in the instruction booklet are its examples, so they stay behind.
+export function bookFromInstructions(ib) {
+  const { contest = {}, links, theme, lib, types = [], puzzles = [] } = structuredClone(ib);
+  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+  return {
+    v: 1, kind: 'puzzles', contest, ...pick({ links, theme, lib }, ['links', 'theme', 'lib']),
+    types: types.map((t, i) => ({ id: t.id ?? i + 1, ...pick(t, ['lib', 'name', 'keyFormat', 'note']), ...(t.rule?.text ? { rule: { text: t.rule.text } } : {}) })),
+    puzzles: puzzles.map((p) => pick(p, ['no', 'type', 'size', 'pts'])),
+    ...(contest.seriesName ? {} : bookPages(contest.series))
   };
 }
 

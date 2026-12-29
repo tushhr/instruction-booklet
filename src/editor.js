@@ -4,7 +4,7 @@
 // into the link.
 
 import { encode, decode, readHash, hashOf } from './codec.js';
-import { DEFAULTS, TEMPLATES, puzzleTemplate, SERIES, ORGANIZER, withDefaults } from './defaults.js';
+import { DEFAULTS, TEMPLATES, puzzleTemplate, bookFromInstructions, SERIES, ORGANIZER, withDefaults } from './defaults.js';
 import { sheetsToPdf } from './sheetpdf.js';
 import { paperSize } from './puzzlebook.js';
 import { latestCommit, REPOS, baseUrl } from './library.js';
@@ -246,14 +246,16 @@ function typeCard(t, i) {
   const meta = bad.length ? `⚠ ${bad.length} to check`
     : [isLib ? 'library' : 'custom', exampleSize(t), used.length ? used.join(', ') : 'not used yet'].filter(Boolean).join(' · ');
   const sizeTitle = `<label class="chk f wide"><input type="checkbox" data-bind="types.${i}.sizeInTitle" data-kind="bool"${(t.sizeInTitle ?? state.layout?.sizeInTitle) ? ' checked' : ''}>
-        Show the grid size in the title, e.g. “${esc(typeName(t, i))} (${esc(sizesOf(id) || '9x9')})”</label>`;
-  const note = field('Extra note under the rule', `types.${i}.note`, { wide: true, opt: true });
+        Show the grid size in the title, e.g. (${esc(sizesOf(id) || '9x9')})</label>`;
+  // A custom rule is typed by hand, so a note under it is only shown when an older booklet has one.
+  const note = isLib || t.note ? field('Extra note under the rule', `types.${i}.note`, { wide: true, opt: true }) : '';
+  const cell = field('Cell size (mm)', `types.${i}.cell`, { kind: 'num', type: 'number', opt: true, ph: String(state.layout?.cell || 'Default'), hint: 'The printed size of one cell in the example and solution grids. Empty = the size set for all types under More → Advanced.' });
   const body = isBook() ? bookTypeBody(t, i, isLib, note) : isLib
     ? `<label class="f wide">${head('Library puzzle', { hint: 'Rule, example, solution and answer key all come from the library.' })}
         <div class="ac"><input data-ac="${i}" value="${esc(t.lib || '')}" autocomplete="off" spellcheck="false"
           placeholder='Type to search, e.g. "palin" or "akari"' role="combobox" aria-expanded="false" aria-autocomplete="list">
           <ul class="ac-list" role="listbox" hidden></ul></div></label>
-       ${note}${sizeTitle}`
+       ${note}${cell}${sizeTitle}`
     : `${field('Name', `types.${i}.name`, { ph: 'Odd Even Sudoku', wide: true })}
        ${area('Rule', `types.${i}.rule.text`, {
       rows: 4, ph: 'Place a digit from 1 to {n} into each empty cell…',
@@ -265,22 +267,22 @@ function typeCard(t, i) {
         type: 'url', ph: 'Paste the full Penpa link', wide: true,
         hint: `Make the example in <a href="${PENPA}" target="_blank" rel="noopener">Penpa</a>, enter the answer in Solution mode, then paste the <b>edit</b> link (Share → Edit URL). A link from any Penpa site works.`
       })}
-       ${more(`type-${id}`, 'More options: answer key, solution, images…', `
+       ${area('Answer key format', `types.${i}.keyFormat`, { rows: 2, ph: 'Enter all digits of each marked row or column…', hint: 'What solvers must type as their answer. Until you write it, the usual digit text is printed.' })}
+       ${field('Answer key for the example', `types.${i}.answer`, { ph: '142365,615432', wide: true, hint: 'The answer of the example, as solvers would enter it. Put a comma between its parts. Printed under the format; the solution picture does not need it.' })}
+       ${note}${cell}${sizeTitle}
+       ${more(`type-${id}`, 'More options: separate solution, links, images…', `
          ${field('Solution Penpa link', `types.${i}.solutionPenpa`, {
         type: 'url', wide: true, opt: true,
-        hint: 'A Penpa link of the <b>solved</b> example. The solution picture is made from it. Not needed if the link above already has the answer in Solution mode.'
+        hint: 'Only if the Penpa link above has no answer in Solution mode: a link of the <b>solved</b> example. The solution picture is made from it.'
       })}
          ${field('Short solve link', `types.${i}.solveLink`, {
         type: 'url', ph: 'https://tinyurl.com/…', wide: true, opt: true,
-        hint: 'Printed below the answer key format. A full Penpa link is too long to print, so without this only the words “Penpa link” show.'
+        hint: 'Printed as “Solve online”. A full Penpa link is too long to print, so without this only the words “Penpa link” show.'
       })}
-         ${field('Answer key', `types.${i}.answer`, { ph: '142365,615432', hint: 'The answer of the example, as solvers would enter it. A comma starts the next box: A, then B.' })}
-         ${field('Example size', `types.${i}.exampleSize`, { ph: '6x6', hint: 'Grid size of the Penpa example. New puzzles of this type start with it.' })}
          ${field('Solution link shown to solvers', `types.${i}.solutionLink`, { type: 'url', wide: true, opt: true, hint: 'Printed with the solution, for example a short link to it. Nothing is drawn from it.' })}
-         ${imageField('Solution image', `types.${i}.solutionImg`, { hint: 'Only if you want your own picture instead of the one drawn from Penpa.' })}
+         ${field('Example size', `types.${i}.exampleSize`, { ph: 'From Penpa', opt: true, hint: 'Read from the Penpa link. Type it, e.g. 6x6, only if that is wrong or the example is an uploaded image.' })}
          ${imageField('Example image', `types.${i}.exampleImg`, { hint: 'For a type Penpa cannot draw. Used only when there is no Penpa link.' })}
-         ${field('Key format text', `types.${i}.keyFormat`, { ph: 'Leave empty for the usual digit key', wide: true, opt: true })}
-         ${note}${sizeTitle}`)}`;
+         ${imageField('Solution image', `types.${i}.solutionImg`, { hint: 'Only if you want your own picture instead of the one drawn from Penpa.' })}`)}`;
   return `<div class="item type${shut ? ' shut' : ''}" data-i="${i}">
     <div class="item-head" data-act="type-toggle" data-id="${esc(id)}">
       <span class="tid">${esc(id)}</span>
@@ -425,7 +427,9 @@ function puzzlesPane() {
     ${state.puzzles.length ? `<div class="phead"><span></span><span>#</span><span>Type</span><span>Size</span><span>Points</span><span></span></div>` : ''}
     <div id="puzzles">${state.puzzles.map(isBook() ? bookRow : puzzleRow).join('') || '<p class="emptytxt">No puzzles yet.</p>'}</div>
     <div class="adds"><button type="button" class="add" data-act="puz-add">+ Add puzzle</button>
-      <span class="total">Total <b id="total">${total()}</b> points</span></div>`;
+      <span class="total">Total <b id="total">${total()}</b> points</span></div>
+    ${isBook() ? '' : `<div class="tobook"><button type="button" data-act="to-book">Make the puzzle booklet →</button>
+      <span class="muted small">Copies the contest, types, sizes and points. You only add each puzzle’s Penpa link.</span></div>`}`;
 }
 
 function rulesPane() {
@@ -469,7 +473,8 @@ function morePane() {
     <div class="grid">
     ${more('advanced', 'Paper size, other links, library versions', `
       ${select('Paper size', 'layout.paper', [['letter', 'Letter'], ['a4', 'A4']])}
-      ${field('Example grid size (px)', 'layout.fit', { kind: 'num', type: 'number', hint: 'The longer side of every example grid, outside clues included. 96 px = 1 inch.' })}
+      ${field('Example grid size (px)', 'layout.fit', { kind: 'num', type: 'number', hint: 'The longer side of every example grid, outside clues included. 96 px = 1 inch. Not used when a cell size is set.' })}
+      ${field('Example cell size (mm)', 'layout.cell', { kind: 'num', type: 'number', opt: true, ph: 'Default', hint: 'The printed size of one cell in every example grid. Empty = all grids are drawn equally big. A type can have its own size in the Puzzle types tab.' })}
       ${field('FAQ link', 'links.faq', { type: 'url', wide: true })}
       ${field('Registration link', 'links.register', { type: 'url', wide: true })}
       ${field('Online solving FAQ', 'links.onlineFaq', { type: 'url', wide: true })}
@@ -639,7 +644,7 @@ function formAction(act, b, e) {
   }
   if (act === 'type-src') {
     const t = state.types[i];
-    if (b.dataset.src === 'lib' && !('lib' in t)) { state.types[i] = { id: typeId(t, i), lib: '', ...(t.note ? { note: t.note } : {}) }; }
+    if (b.dataset.src === 'lib' && !('lib' in t)) { state.types[i] = { id: typeId(t, i), lib: '', ...(t.note ? { note: t.note } : {}), ...(t.cell ? { cell: t.cell } : {}) }; }
     if (b.dataset.src === 'custom' && 'lib' in t) {
       const { lib, ...rest } = t;
       state.types[i] = { ...rest, name: t.name || '', rule: { text: '' }, penpa: '' };
@@ -929,7 +934,7 @@ async function okToReplace(what, kind = '') {
     // no link to come back with, so ask from the start screen too
     const old = readDraft('puzzles');
     if (!old) return true;
-    return ask(`${what}?\n\n${old.contest?.title ? `“${old.contest.title}”` : 'Your last puzzle booklet'} will be replaced in this browser and cannot be brought back. Download its PDF first if you need it.`, { ok: 'Start new' });
+    return ask(`${what}?\n\nYour last puzzle booklet${old.contest?.title ? ` (“${old.contest.title}”)` : ''}, with its puzzle links, will be replaced in this browser and cannot be brought back. Download its PDF first if you need it.`, { ok: 'Start new' });
   }
   if (isBook()) return true;                        // the puzzle booklet keeps its own place
   const cur = toData();
@@ -943,6 +948,17 @@ async function pickTemplate(k, kind = '') {
   if (!t) return;
   if (!(await okToReplace(`Start a new ${k === 'blank' ? 'blank' : t.label} ${kind ? 'puzzle booklet' : 'instruction booklet'}`, kind))) return;
   setState(kind ? puzzleTemplate(k) : structuredClone(t.data), true);
+}
+
+// The puzzle booklet of this contest.  The instruction booklet stays as it is, in its own place.
+async function makeBook() {
+  if (isBook()) return;
+  clearTimeout(timer);
+  await update();                                    // the latest typing too, before leaving it
+  const data = bookFromInstructions(toData());
+  if (!(await okToReplace('Make the puzzle booklet from this instruction booklet', 'puzzles'))) return;
+  setState(data, true);
+  setSec('puzzles');
 }
 
 async function openLink() {
@@ -1030,8 +1046,8 @@ async function copyLink() {
   try { await navigator.clipboard.writeText(link); }
   catch { await ask('Copy this link:\n\n' + link, { ok: 'Done' }); return; }
   document.querySelectorAll('[data-act="copy"]').forEach((b) => {
-    b.textContent = 'Copied ✓';
-    setTimeout(() => (b.textContent = 'Copy link'), 1500);
+    b.textContent = 'Link copied ✓';
+    setTimeout(() => (b.textContent = 'Share link'), 1500);
   });
 }
 
@@ -1083,6 +1099,7 @@ document.addEventListener('click', (e) => {
     case 'open-link': openLink(); return;
     case 'to-start': showStart(); return;
     case 'new-blank': pickTemplate('blank', isBook() ? 'puzzles' : ''); return;
+    case 'to-book': makeBook(); return;
     case 'copy': copyLink(); return;
     case 'dl-pdf': window.open(viewerUrl({ d: lastD, mode: 'print', get: 'pdf' }), '_blank', 'noopener'); return;
     case 'dl-docx': window.open(viewerUrl({ d: lastD, mode: 'print', get: 'docx' }), '_blank', 'noopener'); return;

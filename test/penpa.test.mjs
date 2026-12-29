@@ -11,6 +11,10 @@ for (const l of [`https://swaroopg92.github.io/penpa-edit/#m=edit&p=${p}`, `http
   assert.equal(await checkPenpa(l), want, l);
 assert.equal(penpaQuery(`https://a.b/?m=solve&p=${p}&a=xyz=`), `m=solve&p=${p}&a=xyz=`);
 
+// Text pasted along with the link is left out, even when it holds the link again.
+for (const x of [') - Answer key: A = 12, B = 34', ')%20-%20Answer%20key:%20A%20=%2012%20%60%60%60%20https://a.b/#m=solve&p=zzz&q=1', '" target=x'])
+  assert.equal(await checkPenpa(`https://a.b/#m=edit&p=${p}${x}`), want, x);
+
 // "m=" is corrected from the puzzle itself.
 const pack = (l3) => deflateRawSync(`square,9,9,38,0,1,1,418\n[0,0,0,0]\n${l3}\n{}\n`).toString('base64');
 const sol = pack('["1","2","1"]~"sudoku"~["1",1]'), ed = pack('{zO:"pu_q",zG:["1","2","1"]}');

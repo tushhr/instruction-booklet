@@ -54,6 +54,9 @@ export function penpaQuery(link) {
   const kv = s.slice(start + 1).split(/[&?#]/).filter(Boolean).map((x) => { const i = x.indexOf('='); return i < 0 ? [x, ''] : [x.slice(0, i), x.slice(i + 1)]; });
   const get = (k) => kv.find(([n]) => n === k)?.[1];
   let p = get('p');
+  // Text pasted along with the link, e.g. ") - Answer key: …": the puzzle ends where it starts, and what follows is not the link's.
+  const own = /^(?:[A-Za-z0-9+/\s]|%2[0BF])*(?:=|%3D)*/i.exec(p)[0];
+  if (own.length < p.length) { p = own; kv.length = kv.findIndex(([n]) => n === 'p') + 1; }
   if (/%[0-9a-f]{2}/i.test(p)) try { p = decodeURIComponent(p); } catch { /* checked below */ }
   p = p.replace(/\s/g, '+');
   if (!/^[A-Za-z0-9+/]{16,}=*$/.test(p)) throw new Error('The part after “&p=” in this Penpa link is not valid. Is the link complete?');

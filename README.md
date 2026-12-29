@@ -12,7 +12,7 @@ The whole booklet lives in the link. Nothing is uploaded or stored anywhere: any
 2. Fill in the sections: **Contest**, **Puzzle types** (from the library or a Penpa link), **Puzzles**, **Rules**
    and **More** (credits, extra pages, version). Jump between them in any order. The preview on the right updates
    as you type, and the checks under the form point out anything missing. On a phone, tap **Preview** to see it.
-3. **Copy link** and share it, or put it on your contest page.
+3. **Share link** copies the booklet's link. Send it to people, or put it on your contest page.
 
 **New** in the top bar starts another booklet or opens a booklet link. Your booklet is kept in this browser, so
 opening the editor again lets you continue it.
@@ -28,11 +28,16 @@ opening the editor again lets you continue it.
 **Download → PDF** is the one to use. **Download → Word** gives an editable `.docx`; use it only if you want to
 add something of your own (an extra front page, logos), since the layout can shift in Word.
 
+**Example size:** every example grid is drawn equally big. To set the size of one cell instead, in mm, use *Cell size*
+on a puzzle type, or *Example cell size* under **More → Advanced** for all types. A grid never gets wider than half the page.
+
 ## Puzzle booklet
 
 The start page makes two kinds of booklet. A **puzzle booklet** holds the contest puzzles themselves and is only ever
 a PDF. It has no link: it stays in the browser it was made in.
 
+- **From an instruction booklet:** *Make the puzzle booklet* in its **Puzzles** section (also under **New**) copies the
+  contest, types, sizes and points, so only the puzzle links are left to add. The instruction booklet is not changed.
 - **Puzzle types** give the name, rule and answer key format, from the library or typed.
 - **Puzzles:** every grid is drawn from the setter's own Penpa link. A link from any Penpa site works, as long as
   the puzzle after `&p=` is complete. Short links cannot be read.

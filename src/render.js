@@ -87,8 +87,8 @@ function glance(m) {
     ${m.pointsTBD ? '<p class="muted small">x: points not announced yet.</p>' : ''}
     ${b > 0 ? `<p class="bonus">${esc(b)}x Bonus: ${esc(b)} ${b === 1 ? 'point' : 'points'} for every minute saved, counted to the second, if everything is correct.</p>` : ''}
     <div class="reduce">
-      <h3>How points reduce</h3>
-      <p>You can keep submitting after a mistake, but the maximum points you can get for that puzzle reduce as shown below.</p>
+      <h3>Instant Grading</h3>
+      <p>Upon submitting any puzzle, you will get a confirmation if the submission is correct or not. You can keep submitting after a mistake, but the maximum points you can get for that puzzle reduce as shown below.</p>
       <table class="ladder"><tbody><tr>${m.penaltyRows.map((r, i, all) => `<td><b>${r.pct}%</b> <small>${step(r, i, all)}</small></td>`).join('')}</tr></tbody></table>
     </div>
     ${pageFoot(m)}
@@ -102,7 +102,7 @@ function rules(m) {
   const part = (title, lines, tag = 'ul') => `<section><h3>${title}</h3><${tag}>${lines.filter(Boolean).map((l) => `<li>${l}</li>`).join('')}</${tag}></section>`;
   return `<section class="page rules" id="rules">
     ${runningHead(m)}
-    <h2>Rules &amp; logistics</h2>
+    <h2>General Information</h2>
     <div class="rlist">
       ${part('How to participate', [
         'Read the rules for every type in this booklet.',
@@ -111,8 +111,7 @@ function rules(m) {
       ], 'ol')}
       ${P.paper ? part('Solving on paper', [
         `Download the ${m.organizer ? 'password-protected ' : ''}puzzle booklet${c.bookletPages ? ` (${esc(c.bookletPages)} pages)` : ''} before you start.`,
-        m.organizer && 'The password appears when you click Start.',
-        `Allowed: ${esc(P.tools)}.`
+        m.organizer && 'The password appears when you click Start.'
       ]) : ''}
       ${P.online ? part('Solving online (Penpa)', [
         m.links.onlineFaq && `Read the ${ext(m.links.onlineFaq, 'online solving FAQ')} first.`,
@@ -120,7 +119,7 @@ function rules(m) {
         P.paper && 'You can mix paper and online freely.'
       ]) : ''}
       ${d.scoring.ranking.length ? part('Ranking', d.scoring.ranking.map(esc), 'ol') : ''}
-      ${part('Fair play', [`No outside help of any kind: no other person, prepared notes, books, calculators, computers or tools${P.paper ? ' beyond those listed above' : ''}.`])}
+      ${part('Fair play', [`No outside help of any kind: no other person, prepared notes, books, calculators, computers or tools${P.paper && P.tools ? ` other than ${esc(P.tools)}` : ''}.`])}
       ${part('Credits', [
         c.authors.length && `Puzzles: <strong>${esc(list(c.authors))}</strong>`,
         credits.testers.length && `Testing: ${esc(list(credits.testers))}`,
@@ -138,22 +137,21 @@ function rules(m) {
 const LONG_LINK = 120;
 const solveLink = (href) => (href.length > LONG_LINK ? ext(href, 'Penpa link') : url(href));
 
-// Rule, answer key format and solve link on top; example left, solution right; the example's answer in A / B boxes below.
+// Rule, answer key format, the example's answer key and solve link on top; example left, solution right.
 function card(m, t) {
   const nums = t.puzzles.map((p) => p.no);
   const pts = t.points.length ? `${t.points.join(' + ')} ${t.points.length === 1 && t.points[0] === 1 ? 'point' : 'points'}` : '';
-  const boxes = t.answers.map((a) => `<table class="ab"><tbody><tr><th scope="row">${esc(a.label)}</th><td class="k">${esc(a.answer)}</td>${a.from ? `<td class="from">${esc(a.from)}</td>` : ''}</tr></tbody></table>`).join('');
-  return `<article class="card" id="type-${esc(t.id)}">
+  return `<article class="card" id="type-${esc(t.id)}"${t.fit ? ` style="--fit: ${t.fit.toFixed(1)}px"` : ''}>
     <header><span class="nums">${esc(nums.join(', ') || '–')}</span><h3>${esc(t.title)}</h3><span class="pts">${esc(pts)}</span></header>
     <p class="rule">${esc(t.rule)}${t.ruleNote ? ` <span class="rule-note">${esc(t.ruleNote)}</span>` : ''}</p>
     ${t.note ? `<p class="tnote">${esc(t.note)}</p>` : ''}
     <p class="fmt"><strong>Answer key format:</strong> ${esc(t.keyFormat)}</p>
+    ${t.exampleKey ? `<p class="fmt"><strong>Answer key for the example:</strong> ${esc(t.exampleKey)}</p>` : ''}
     ${t.solverLink ? `<p class="fmt"><strong>Solve online:</strong> ${solveLink(t.solverLink)}</p>` : ''}
     <div class="pair">
       <figure>${t.caption ? `<figcaption>${esc(t.caption)}</figcaption>` : ''}${t.example || '<div class="noimg">No example image</div>'}</figure>
       <figure>${t.solution || '<div class="noimg">No solution image</div>'}</figure>
     </div>
-    ${boxes ? `<div class="anshead">Example answer key</div><div class="abs">${boxes}</div>` : ''}
     ${t.solutionLink ? `<p class="fmt">Solution online: ${solveLink(t.solutionLink)}</p>` : ''}
   </article>`;
 }

@@ -105,7 +105,7 @@ a.url { overflow-wrap: anywhere; word-break: break-all; font-size: .92em; }
 .ladder b { font-size: 18px; }
 .ladder small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
 
-/* rules & logistics */
+/* general information */
 .rlist { margin-top: 20px; font-size: 14.5px; line-height: 1.5; }
 .rlist section + section { margin-top: 20px; }
 .rlist h3 { margin: 0 0 6px; font-size: 17px; color: var(--head); }
@@ -122,18 +122,11 @@ a.url { overflow-wrap: anywhere; word-break: break-all; font-size: .92em; }
 .rule { margin: 9px 0 0; font-size: 13px; line-height: 1.45; }
 .rule-note { color: var(--muted); }
 .tnote { margin: 5px 0 0; font-size: 13.5px; color: var(--muted); font-style: italic; }
-.fmt { margin: 5px 0 0; font-size: 13px; line-height: 1.45; }
+.fmt { margin: 5px 0 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .pair { margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: end; }
 .pair figure { margin: 0; min-width: 0; break-inside: avoid; }
 .pair figcaption { font-size: 13px; line-height: 1.4; color: var(--muted); margin-bottom: 4px; }
 .pair .upimg { width: var(--fit, auto); max-width: 100%; max-height: var(--fit, none); object-fit: contain; object-position: left; }
-.anshead { margin-top: 9px; font-size: 13px; line-height: 1.5; color: var(--muted); }
-.abs { margin-top: 3px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; }
-.ab { width: 100%; max-width: 290px; border: 1px solid var(--ink); border-collapse: collapse; line-height: 1.4; }
-.ab th { width: 26px; padding: 2px 0; border-right: 1px solid var(--ink); font-size: 12.5px; font-weight: 400; text-align: center; color: var(--muted); }
-.ab td { padding: 2px 9px; }
-.ab .k { font-size: 14px; letter-spacing: .05em; overflow-wrap: anywhere; }
-.ab .from { padding-left: 0; font-size: 11.5px; white-space: nowrap; text-align: right; color: var(--muted); }
 .noimg { width: var(--fit, 204px); max-width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; background: #f4f4f2; border: 1px dashed #a0a0a0; color: var(--muted); font-size: 13px; }
 .upimg { display: block; max-width: 320px; height: auto; }
 .cover .org img.up { height: 44px; }
@@ -158,7 +151,6 @@ body.mode-print .page { max-width: none; }
 
 @media (max-width: 720px) {
   .mode-view .ptables { grid-template-columns: 1fr; }
-  .mode-view .abs { grid-template-columns: 1fr; }
   .mode-view .pair { gap: 14px; }
   .facts { width: calc(100% + 12px); margin-left: -6px; margin-right: -6px; border-spacing: 6px 0; }
   .facts td { padding: 8px 2px; font-size: 12.5px; }

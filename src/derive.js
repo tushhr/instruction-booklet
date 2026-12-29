@@ -25,6 +25,7 @@ export function dateRange(start, end) {
 
 const escA = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // An image the setter gave (uploaded into the link, or a link to an image).
+const MM = 96 / 25.4;                                  // CSS px per mm
 const imgTag = (src, label) => `<img class="upimg" src="${escA(src)}" alt="${escA(label)}">`;
 const bytesOf = (s) => (String(s || '').startsWith('data:') ? s.length : 0);
 
@@ -39,6 +40,12 @@ export function exampleCaption(exampleSize, sizes) {
   return `Example (${ex}). Contest ${sizes.length > 1 ? 'puzzles' : 'puzzle'}: ${uniq.join(', ')}`;
 }
 
+// The size of a drawing made by scaleSvg, in px.  Null for uploaded pictures.
+function svgSize(html) {
+  const tag = /^<svg\b[^>]*>/.exec(html || '')?.[0];
+  return tag ? { w: parseFloat(/\swidth="([^"]+)"/.exec(tag)[1]), h: parseFloat(/\sheight="([^"]+)"/.exec(tag)[1]) } : null;
+}
+
 function threadLink(t) {
   if (t == null || t === '') return '';
   return /^\d+$/.test(String(t)) ? `https://logicmastersindia.com/t/?tid=${t}` : String(t);
@@ -51,24 +58,10 @@ function keyInput(keys = {}) {
   return out;
 }
 
-export function keyString(keys, sep) {
-  return Object.keys(keys).sort().map((l) => keys[l].answer).filter(Boolean).join(sep);
-}
-
-// Where a key is read from: "Row 3, left to right".  Empty when the key is not one line of the grid.
-export function keyFrom(k) {
-  if (!k?.index) return '';
-  return k.line === 'row' ? `Row ${k.index}, ${k.reverse ? 'right to left' : 'left to right'}`
-    : `Column ${k.index}, ${k.reverse ? 'bottom to top' : 'top to bottom'}`;
-}
-
-// The example's answer, one box per key: [{ label: 'A', answer, from }].  A typed answer is split at the
-// separator and lettered A, B, …
-export function answerBoxes(keys, keyText, sep) {
-  const read = Object.keys(keys).sort().filter((l) => keys[l].answer);
-  if (read.length) return read.map((l) => ({ label: l, answer: keys[l].answer, from: keyFrom(keys[l]) }));
-  const parts = (sep ? String(keyText || '').split(sep) : [String(keyText || '')]).map((x) => x.trim()).filter(Boolean);
-  return parts.map((answer, i) => ({ label: String.fromCharCode(65 + i), answer, from: '' }));
+// The example's answer as solvers enter it, spaced to read well: "253333, 445353".
+export function exampleKey(typed, keys, sep) {
+  const parts = !typed ? Object.keys(keys).sort().map((l) => keys[l].answer) : sep ? typed.split(sep) : [typed];
+  return parts.map((x) => String(x || '').trim()).filter(Boolean).join(sep ? `${sep.trim()} ` : ' ');
 }
 
 // Names and logos of the series and the organiser.
@@ -88,7 +81,11 @@ export async function build(raw, { onProgress } = {}) {
   const d = withDefaults(raw);
   const warn = [];
   const c = d.contest;
-  const size = { fit: +d.layout.fit || 204 };          // every example drawing has the same size
+  const fit = +d.layout.fit || 204;                    // px: every example drawing has the same size, unless a cell size is set
+  const goodCell = (x) => +x >= 2 && +x <= 60;         // mm
+  // The width left for one picture: half the sheet, less its side margins (0.65in) and the gap (see .page, .pair).
+  const room = ((d.layout.paper === 'a4' ? 210 * MM : 8.5 * 96) - 1.3 * 96 - 32) / 2;
+  if (d.layout.cell && !goodCell(d.layout.cell)) warn.push('Examples: the cell size must be between 2 and 60 mm.');
 
   // --- puzzles and their numbers
   const puzzles = [...d.puzzles].sort((a, b) => (+a.no || 0) - (+b.no || 0));
@@ -133,11 +130,15 @@ export async function build(raw, { onProgress } = {}) {
     tp.keyFormat = t.keyFormat || lib?.keyFormat || DIGIT_KEY;
     const ruleTpl = t.rule?.text ?? (base ? `Apply ${base.name} rules. ${t.rule.add || ''}` : lib?.rule || '');
     if (!ruleTpl) warn.push(`${label()}: no rule text.`);
+    if (!('lib' in t) && !t.keyFormat) warn.push(`${label()}: no answer key format. The usual digit text is printed until you write one.`);
     if (!tp.puzzles.length) warn.push(`${label()}: no contest puzzle uses it.`);
     tp.sizes = tp.puzzles.map((p) => p.size).filter(Boolean);
     tp.points = tp.puzzles.map((p) => (isX(p.pts) ? 'x' : +p.pts || 0));
 
-    // images
+    // images: one cell = `cell` mm when set, for this type or for all; otherwise fitted
+    if (t.cell && !goodCell(t.cell)) warn.push(`${label()}: its cell size must be between 2 and 60 mm.`);
+    const cell = [t.cell, d.layout.cell].find(goodCell);
+    const draw = cell ? { cell: cell * MM } : { fit };
     const link = t.penpa || (t.lib ? lib?.penpa : '');
     tp.keys = {};
     if (link) {
@@ -145,19 +146,19 @@ export async function build(raw, { onProgress } = {}) {
         const r = await penpaRender(link, t.penpa ? keyInput(t.keys) : {});
         // penpa's drawing area can include clue rows (Sudokurve, Overlapping); the library knows the real size
         tp.exampleSize = t.exampleSize || (t.penpa ? r.size : lib?.size) || r.size;
-        tp.example = scaleSvg(r.puzzleSvg, r.cellPx, size, { label: `${tp.name} example` });
+        tp.example = scaleSvg(r.puzzleSvg, r.cellPx, draw, { label: `${tp.name} example` });
         tp.solverLink = t.solveLink || (t.penpa ? r.solverLink : (lib.solverLink || r.solverLink));
         if (tp.solverLink.length > 120) warn.push(`${label()}: the online solve link is too long to print, so only the words “Penpa link” are shown. Paste a short link (tinyurl or LMI) in "Short solve link".`);
         if (t.penpa) {
-          if (r.solutionSvg) tp.solution = scaleSvg(r.solutionSvg, r.cellPx, size, { black: textFills(r.puzzleSvg), label: `${tp.name} example solution` });
+          if (r.solutionSvg) tp.solution = scaleSvg(r.solutionSvg, r.cellPx, draw, { black: textFills(r.puzzleSvg), label: `${tp.name} example solution` });
           else if (!t.solutionImg && !t.solutionPenpa) warn.push(`${label()}: the Penpa link has no answer layer, so there is no solution image. Use the edit link with the answer entered in Solution mode.`);
           tp.keys = r.keys;
         } else {
           tp.keys = lib.keys;
           const psvg = await pre[i].puzzleSvg;
-          if (psvg) tp.example = scaleSvg(psvg, r.cellPx, size, { unpad: true, label: `${tp.name} example` });
+          if (psvg) tp.example = scaleSvg(psvg, r.cellPx, draw, { unpad: true, label: `${tp.name} example` });
           const svg = await pre[i].svg;
-          if (svg) tp.solution = scaleSvg(svg, r.cellPx, size, { black: textFills(psvg || r.puzzleSvg), unpad: true, label: `${tp.name} example solution` });
+          if (svg) tp.solution = scaleSvg(svg, r.cellPx, draw, { black: textFills(psvg || r.puzzleSvg), unpad: true, label: `${tp.name} example solution` });
         }
       } catch (e) {
         warn.push(`${label()}: ${e.message}`);
@@ -169,7 +170,7 @@ export async function build(raw, { onProgress } = {}) {
     if (!t.lib && t.solutionPenpa) {
       try {
         const r = await penpaRender(t.solutionPenpa, keyInput(t.keys), { solved: true });
-        tp.solution = scaleSvg(r.solutionSvg || r.puzzleSvg, r.cellPx, size, { black: textFills(r.solutionSvg ? r.puzzleSvg : ''), label: `${tp.name} example solution` });
+        tp.solution = scaleSvg(r.solutionSvg || r.puzzleSvg, r.cellPx, draw, { black: textFills(r.solutionSvg ? r.puzzleSvg : ''), label: `${tp.name} example solution` });
         if (!Object.values(tp.keys).some((k) => k.answer)) tp.keys = r.keys;
         if (!tp.exampleSize) tp.exampleSize = r.size;
       } catch (e) {
@@ -184,6 +185,12 @@ export async function build(raw, { onProgress } = {}) {
       if (!tp.exampleSize && t.exampleSize) tp.exampleSize = t.exampleSize;
     }
     if (!tp.exampleSize && lib) tp.exampleSize = lib.size;
+    if (cell) {
+      const drawn = [tp.example, tp.solution].map(svgSize).filter(Boolean);
+      const wide = Math.max(0, ...drawn.map((s) => s.w));
+      if (drawn.length) tp.fit = Math.min(room, Math.max(drawn[0].w, drawn[0].h));   // an uploaded picture beside it matches
+      if (wide > room + 1) warn.push(`${label()}: at ${cell} mm per cell its example is too wide for half a page, so it was made ${Math.round((1 - room / wide) * 100)}% smaller. Use a smaller cell size.`);
+    }
     const filled = fill(ruleTpl, tp.sizes.length ? tp.sizes : [tp.exampleSize].filter(Boolean));
     tp.rule = filled.text;
     tp.ruleNote = filled.note;
@@ -194,10 +201,9 @@ export async function build(raw, { onProgress } = {}) {
     if (typed) tp.keys = {};
     else if (!t.lib && Object.values(tp.keys).some((k) => k.answer?.includes('?'))) {
       tp.keys = {};
-      warn.push(`${label()}: the answer key could not be read from Penpa. Type it in "Answer key" under More options.`);
+      warn.push(`${label()}: the answer key could not be read from Penpa. Type it in "Answer key for the example".`);
     }
-    tp.keyText = typed || keyString(tp.keys, d.keys.separator);
-    tp.answers = answerBoxes(tp.keys, tp.keyText, d.keys.separator);
+    tp.exampleKey = exampleKey(typed, tp.keys, d.keys.separator);
     const uniqSizes = [...new Set(tp.sizes.map((x) => parseSize(x)?.text).filter(Boolean))];
     if ((t.sizeInTitle ?? d.layout.sizeInTitle) && uniqSizes.length) tp.title = `${tp.name} (${uniqSizes.join(', ')})`;
     types.push(tp);
@@ -219,7 +225,7 @@ export async function build(raw, { onProgress } = {}) {
 
   const penalty = d.scoring.penalty.map(Number);
   return {
-    d, warn, fit: size.fit,
+    d, warn, fit,
     ...brand(d),
     dates: dateRange(c.start, c.end),
     links: {
