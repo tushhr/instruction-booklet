@@ -1,6 +1,6 @@
-# Instruction Booklet
+# Instructions Booklet
 
-Make puzzle and sudoku contest instruction booklets (IBs) in the browser and share them as a link.
+Make puzzle and sudoku contest instructions booklets (IBs) in the browser and share them as a link.
 
 **Open the editor:** <https://tushhr.github.io/instruction-booklet/edit>
 
@@ -29,17 +29,17 @@ opening the editor again lets you continue it.
 add something of your own (an extra front page, logos), since the layout can shift in Word.
 
 **Example size:** one cell of every example grid is 8 mm. To change it, use *Cell size* on a puzzle type, or
-*Example cell size* under **More → Advanced** for all types (0 = all grids are drawn equally big). A grid never gets wider than half the page.
+*Example cell size* under **More → Advanced** for all types (0 = all grids are drawn equally big). Example and solution stand side by side when both fit, else one below the other; the cell size stays the same. Only a grid wider than the whole page (or phone screen) is made smaller.
 
 ## Puzzle booklet
 
 The start page makes two kinds of booklet. A **puzzle booklet** holds the contest puzzles themselves and is only ever
 a PDF. It has no link: it stays in the browser it was made in, or in a file you save.
 
-- **From an instruction booklet:** *Make the puzzle booklet* in the top bar (also under **New**) copies the
-  contest, types, sizes and points, so only the puzzle links are left to add. The instruction booklet is not changed.
-- **Keeping it in step:** the two share a key. After changing the instruction booklet, use **File → Update from the
-  instruction booklet** in the puzzle booklet and paste the new Share link. It lists every change first, and asks which
+- **From an instructions booklet:** *Make the puzzle booklet* in the top bar (also under **New**) copies the
+  contest, types, sizes and points, so only the puzzle links are left to add. The instructions booklet is not changed.
+- **Keeping it in step:** the two share a key. After changing the instructions booklet, use **File → Update from the
+  instructions booklet** in the puzzle booklet and paste the new Share link. It lists every change first, and asks which
   one to keep where both booklets changed. Penpa links and cell sizes stay. A link with another key is refused.
 - **Next contest from an old booklet:** use **New → New contest from this one**, so it gets its own key.
 - **File → Save file / Open file** keeps a backup or moves the booklet to another device. The file holds the contest
@@ -86,4 +86,4 @@ you need permission from their owners first. A fork should remove these logos or
 
 Booklets are made entirely by the people who use the tool. The author does not check or endorse any booklet, and is
 not liable for how the tool or its booklets are used. Whoever makes, publishes or shares a booklet is solely
-responsible for it, including any use of the tool to imitate or forge another contest's instruction booklet.
+responsible for it, including any use of the tool to imitate or forge another contest's instructions booklet.

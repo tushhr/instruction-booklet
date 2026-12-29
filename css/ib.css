@@ -1,9 +1,10 @@
-/* Instruction booklet.  Roboto throughout, black/grey with deep green + saffron.
+/* Instructions booklet.  Roboto throughout, black/grey with deep green + saffron.
    --head and --label are the heading colours; a booklet's theme.heading sets both (render.js). */
 :root {
   --ink: #1c1c1c; --muted: #5a5a5a; --rule: #d6d6d6; --head: var(--ink); --label: var(--muted); --green: #1E5631; --green-d: #123820; --saffron: #A8521B;
   --sans: Roboto, Arial, sans-serif;
   --page-w: 8.5in; --page-h: 11in;
+  --pad: 0.3in;   /* page padding, all four sides, but not on phones; same number in @page below, derive.js and docx.js */
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -23,7 +24,7 @@ svg[role=img] { display: block; max-width: 100%; height: auto; }
 
 /* ---------- toolbar (not in embed, not in print) ---------- */
 .bar { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--ink); }
-.bar-in { max-width: var(--page-w); margin: 0 auto; padding: 8px 0.65in; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.bar-in { max-width: var(--page-w); margin: 0 auto; padding: 8px var(--pad); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .bar-title { flex: 1; min-width: 0; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .seg { display: flex; border: 1px solid var(--ink); }
 .seg a, .bar button { display: flex; align-items: center; min-height: 44px; padding: 0 16px; font: 600 14px var(--sans); color: var(--ink); text-decoration: none; background: #fff; border: 0; cursor: pointer; }
@@ -39,13 +40,13 @@ svg[role=img] { display: block; max-width: 100%; height: auto; }
 /* ---------- booklet ---------- */
 /* View and Download use the same page width, so text wraps the same way in both. */
 .booklet { max-width: var(--page-w); margin: 0 auto; padding: 0 0 64px; }
-.page { padding: 40px 0.65in; border-bottom: 1px solid var(--rule); }
+.page { padding: var(--pad); border-bottom: 1px solid var(--rule); }
 a.url { overflow-wrap: anywhere; word-break: break-all; font-size: .92em; }
 .page:last-child { border-bottom: 0; }
 .page h2 { font-size: 28px; margin: 16px 0 0; color: var(--head); }
 .lead { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 
-.runhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--head); }
+.runhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .rh-left { display: flex; align-items: center; gap: 10px; }
 .rh-left img { height: 26px; width: auto; }
 .rh-series { font-weight: 600; }
@@ -120,8 +121,8 @@ a.url { overflow-wrap: anywhere; word-break: break-all; font-size: .92em; }
 
 /* puzzle cards: rule on top, example left, solution right, answer boxes below */
 .card { margin-top: 20px; break-inside: avoid; }
-.card + .card { margin-top: 26px; }
-.card header { display: flex; align-items: baseline; gap: 14px; }
+.card + .card { margin-top: 20px; }
+.card header { display: flex; align-items: baseline; gap: 14px; padding-bottom: 5px; border-bottom: 1px solid var(--head); }
 .card .nums { font-size: 21px; font-weight: 600; line-height: 1.15; color: var(--head); }
 .card h3 { margin: 0; flex: 1; font-size: 21px; color: var(--head); }
 .card .pts { font-size: 14px; line-height: 1.15; color: var(--muted); white-space: nowrap; }
@@ -129,7 +130,8 @@ a.url { overflow-wrap: anywhere; word-break: break-all; font-size: .92em; }
 .rule-note { color: var(--muted); }
 .tnote { margin: 5px 0 0; font-size: 13.5px; color: var(--muted); font-style: italic; }
 .fmt { margin: 5px 0 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.pair { margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: end; }
+/* The cell size never changes to save space: two columns when both grids fit (--grid-w: the wider one), else one below the other. */
+.pair { --gap: 32px; margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-w, 0px), 50% - var(--gap) / 2 - .5px)), 1fr)); gap: var(--gap); align-items: end; }
 .pair figure { margin: 0; min-width: 0; break-inside: avoid; }
 .pair figcaption { font-size: 13px; line-height: 1.4; color: var(--muted); margin-bottom: 4px; }
 .pair .upimg { width: var(--fit, auto); max-width: 100%; max-height: var(--fit, none); object-fit: contain; object-position: left; }
@@ -145,11 +147,10 @@ a.url { overflow-wrap: anywhere; word-break: break-all; font-size: .92em; }
    so it is clear where one page ends.  A page with more content than one sheet just grows. */
 body { background: #e9e9e6; }
 .booklet { max-width: none; padding: 24px 0 64px; }
-.page, .page:last-child { width: var(--page-w); max-width: calc(100% - 24px); min-height: var(--page-h); margin: 0 auto 24px; padding: 0.45in 0.65in; background: #fff; border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.page, .page:last-child { width: var(--page-w); max-width: calc(100% - 24px); min-height: var(--page-h); margin: 0 auto 24px; padding: var(--pad); background: #fff; border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
 body.mode-print .page { max-width: none; }
 .links { margin-top: auto; }
 /* page foot (not the cover): at the bottom of the sheet on screen; on paper @page prints it instead (app.js) */
-.cover { padding-top: 0.6in; padding-bottom: 0.6in; }
 .page:not(.cover) { display: flex; flex-direction: column; }
 .pagefoot { margin-top: auto; padding-top: 12px; }
 .pagefoot div { padding-top: 10px; border-top: 1.5px solid var(--ink); display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
@@ -158,28 +159,67 @@ body.mode-print .page { max-width: none; }
 @media (max-width: 720px) {
   .mode-view .ptables { grid-template-columns: 1fr; }
   .mode-view .plist { min-height: 0; }
-  .mode-view .pair { gap: 14px; }
+  .mode-view .pair { --gap: 20px; }
   .facts { width: calc(100% + 12px); margin-left: -6px; margin-right: -6px; border-spacing: 6px 0; }
   .facts td { padding: 8px 2px; font-size: 12.5px; }
   .ladder td { padding: 6px; }
   .ladder small { font-size: 11.5px; }
   .cover h1 { font-size: 40px; }
   .page, .page:last-child { padding: 28px 20px; min-height: 0; margin-bottom: 12px; }
-  body.mode-print .page { min-height: var(--page-h); padding: 0.45in 0.65in; }
+  body.mode-print .page { min-height: var(--page-h); padding: var(--pad); }
   .links { margin-top: 48px; }
   .bar-in { padding: 8px 20px; }
   .links dl { grid-template-columns: 1fr; row-gap: 2px; }
   .links dd { margin-bottom: 8px; }
+
+  /* View on a phone: quieter than paper.  Smaller headings, one-line toolbar and running heads, no feet.  Grids keep their size. */
+  .mode-view .bar { position: static; border-bottom-color: var(--rule); }
+  .mode-view .bar-in { padding: 8px 12px; gap: 8px; flex-wrap: nowrap; justify-content: space-between; }
+  .mode-view .bar-title, .mode-view .pagefoot { display: none; }
+  .mode-view .seg a, .mode-view .bar button { min-height: 40px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+  .mode-view .booklet { padding-top: 12px; }
+  .mode-view .page { padding: 20px 18px 24px; }
+  .mode-view .page h2 { font-size: 20px; }
+  .mode-view .rh-left { gap: 8px; flex: none; }
+  .mode-view .rh-left img { height: 18px; }
+  .mode-view .rh-ep, .mode-view .rh-title { font-size: 12px; white-space: nowrap; }
+  .mode-view .rh-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .mode-view .org img { height: 34px; }
+  .mode-view .org-name { font-size: 15px; }
+  .mode-view .cover-mid { padding-top: 40px; }
+  .mode-view .series img:not(.mark) { width: 230px; }
+  .mode-view .series img.mark { height: 84px; }
+  .mode-view .series-name { font-size: 34px; }
+  .mode-view .series-name.named { font-size: 28px; }
+  .mode-view .ep-rule { margin-top: 32px; }
+  .mode-view .ep-rule span { font-size: 15px; }
+  .mode-view .cover h1 { margin-top: 20px; font-size: 27px; line-height: 1.2; }
+  .mode-view .by { font-size: 16px; }
+  .mode-view .dates, .mode-view .desc { font-size: 14px; }
+  .mode-view .links { margin-top: 36px; }
+  .mode-view .links dl { font-size: 13px; }
+  .mode-view .facts td { font-size: 11.5px; }
+  .mode-view .points, .mode-view .rlist { font-size: 13.5px; }
+  .mode-view .bonus, .mode-view .reduce p { font-size: 13px; }
+  .mode-view .reduce h3, .mode-view .rlist h3 { font-size: 15px; }
+  .mode-view .ladder b { font-size: 14px; }
+  .mode-view .ladder td { padding: 6px 4px; }
+  .mode-view .ladder small { font-size: 10px; }
+  .mode-view .card + .card { margin-top: 36px; }
+  .mode-view .card header { gap: 10px; padding-bottom: 6px; }
+  .mode-view .card .nums, .mode-view .card h3 { font-size: 17px; }
+  .mode-view .card .pts { font-size: 12px; }
 }
 
 @media print {
-  @page { margin: 0.55in 0.6in 0.6in; @bottom-right { content: counter(page); font: 9pt Roboto, Arial, sans-serif; color: #5a5a5a; } }
+  /* the foot is printed in the bottom margin: its text ends 0.3in from the paper's edge, as on screen */
+  @page { margin: 0.3in 0.3in 0.6in; @bottom-right { vertical-align: bottom; padding-bottom: 0.3in; content: counter(page); font: 9pt Roboto, Arial, sans-serif; color: #5a5a5a; } }
   body { background: #fff !important; font-size: 10.5pt; }
   .bar, #status, .pagefoot { display: none !important; }
   .booklet { max-width: none; padding: 0; zoom: 1 !important; }
   .page, .page:last-child, body.mode-print .page { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; border: 0; background: none; }
   .page + .page { break-before: page; }
-  .cover { min-height: 9.8in !important; }
+  .cover { min-height: calc(var(--page-h) - 0.95in) !important; }
   .cover-mid { padding: 0; }
   .links { margin-top: auto !important; }
   a { color: var(--ink); text-decoration: none; }

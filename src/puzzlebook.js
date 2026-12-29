@@ -134,7 +134,7 @@ function coverBody(m) {
   const tables = [];
   for (let i = 0; i < rows.length; i += per) tables.push(table(rows.slice(i, i + per), i + per >= rows.length));
   return `<div class="pb-cover">
-    ${m.seriesName ? `<p class="pb-series">${esc(m.seriesName)}${c.ep ? ` · Episode ${esc(c.ep)}` : ''}</p>` : ''}
+    ${m.seriesName ? `<p class="pb-series">${esc(m.seriesName)}${c.ep ? `, Episode ${esc(c.ep)}` : ''}</p>` : ''}
     <h1>${esc(c.title || 'Untitled booklet')}</h1>
     <p class="pb-facts">${m.count} ${noun[m.count === 1 ? 0 : 1]}. ${esc(c.duration)} minutes. ${esc(m.total)} points.</p>
     <div class="pb-name"><span>Name</span><span></span></div>

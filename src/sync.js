@@ -1,6 +1,6 @@
-// Keeps a puzzle booklet in step with its instruction booklet.  There is no server: the instruction booklet's link
+// Keeps a puzzle booklet in step with its instructions booklet.  There is no server: the instructions booklet's link
 // carries its data and a key, the puzzle booklet remembers the key and what it last got (`base`).  Comparing base,
-// the puzzle booklet now and the instruction booklet now tells who changed what, so only real clashes are asked about.
+// the puzzle booklet now and the instructions booklet now tells who changed what, so only real clashes are asked about.
 // Things only the puzzle booklet has (Penpa links, cell sizes, paper) are never touched.
 
 import { withDefaults, SERIES, bookPages } from './defaults.js';
@@ -18,7 +18,7 @@ function randomId(n) {
   return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => abc[b % 32]).join('');
 }
 
-// Every instruction booklet has a key, and each of its puzzles an id that survives renumbering.
+// Every instructions booklet has a key, and each of its puzzles an id that survives renumbering.
 export function ensureIds(ib) {
   if (!ib.key) ib.key = randomId(10);
   ib.types.forEach((t, i) => { t.id ??= i + 1; });
@@ -38,7 +38,7 @@ export function asNewContest(ib) {
   return d;
 }
 
-// The part of an instruction booklet that its puzzle booklet shares.
+// The part of an instructions booklet that its puzzle booklet shares.
 export function shared(ib) {
   const d = withDefaults(structuredClone(ib));
   return {
@@ -49,8 +49,8 @@ export function shared(ib) {
   };
 }
 
-// A new puzzle booklet for the contest of an instruction booklet.  Only the contest puzzles' own Penpa links are
-// missing: the ones in the instruction booklet are its examples, so they stay behind.
+// A new puzzle booklet for the contest of an instructions booklet.  Only the contest puzzles' own Penpa links are
+// missing: the ones in the instructions booklet are its examples, so they stay behind.
 export function bookFromInstructions(ib) {
   const s = shared(ib);
   return { v: 1, kind: 'puzzles', key: ib.key, ...s, base: structuredClone(s), ...(s.contest.seriesName ? {} : bookPages(s.contest.series)) };
@@ -67,13 +67,13 @@ const show = (v) => (norm(v) === '' ? '(empty)' : /^data:/.test(v) ? '(uploaded 
 const LINK_NOTE = 'Check its Penpa link: it may still be the old puzzle.';
 
 // -> { items, finish }.  An item is { id, state, label, ib, pb, note }:
-//   update    only the instruction booklet changed; taken over
+//   update    only the instructions booklet changed; taken over
 //   conflict  finish() needs choices[id]: 'ib' or 'pb'
 //   kept      only the puzzle booklet changed; stays
 export function compare(book, ib) {
-  if (!book.key) throw new Error('This puzzle booklet was not made from an instruction booklet, so it cannot be updated from one. Open the instruction booklet and use “Make the puzzle booklet”.');
-  if (!ib.key) throw new Error('This instruction booklet link has no key: it was made before booklets could be connected. Open the instruction booklet this puzzle booklet was made from, and use its new Share link.');
-  if (book.key !== ib.key) throw new Error(`This is the link of another instruction booklet${ib.contest?.title ? ` (“${ib.contest.title}”)` : ''}. Its key does not match this puzzle booklet, so nothing was changed.`);
+  if (!book.key) throw new Error('This puzzle booklet was not made from an instructions booklet, so it cannot be updated from one. Open the instructions booklet and use “Make the puzzle booklet”.');
+  if (!ib.key) throw new Error('This instructions booklet link has no key: it was made before booklets could be connected. Open the instructions booklet this puzzle booklet was made from, and use its new Share link.');
+  if (book.key !== ib.key) throw new Error(`This is the link of another instructions booklet${ib.contest?.title ? ` (“${ib.contest.title}”)` : ''}. Its key does not match this puzzle booklet, so nothing was changed.`);
 
   const out = withDefaults(structuredClone(book)), now = shared(ib);
   const base = { contest: {}, theme: {}, lib: {}, types: [], puzzles: [], ...structuredClone(book.base || {}) };
@@ -144,7 +144,7 @@ export function compare(book, ib) {
       if (own && same(own.type, t.type)) { m = own; always.push(() => { own.uid = t.uid; }); }     // added in both places
       else {
         const put1 = () => { if (own) drop(own); out.puzzles.push(structuredClone(t)); };
-        if (own) add('conflict', `Puzzle ${show(t.no)}`, line(t, now.types), line(own, out.types), put1, own.penpa ? 'Taking the instruction booklet’s puzzle removes the one here, with its Penpa link.' : '');
+        if (own) add('conflict', `Puzzle ${show(t.no)}`, line(t, now.types), line(own, out.types), put1, own.penpa ? 'Taking the instructions booklet’s puzzle removes the one here, with its Penpa link.' : '');
         else add('update', `Puzzle ${show(t.no)}`, `${line(t, now.types)} (new)`, '', put1, 'Needs its Penpa link.');
         continue;
       }

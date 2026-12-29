@@ -261,12 +261,13 @@ async function blocks(el, maxW) {
 
 // ---------- document ----------
 
-export async function bookletToDocx(root, { paper = 'letter', title = 'Instruction Booklet' } = {}) {
+export async function bookletToDocx(root, { paper = 'letter', title = 'Instructions Booklet' } = {}) {
   D = await import(LIB);
   olCount = 0;
   const a4 = paper === 'a4';
   const page = { width: a4 ? 11906 : 12240, height: a4 ? 16838 : 15840 };
-  const margin = { top: 864, bottom: 864, left: 936, right: 936, header: 432, footer: 432 };
+  // 432 = 0.3in on every side.  Word moves the text below the running head; the foot sits in the bottom 0.6in, 0.3in from the edge.
+  const margin = { top: 432, bottom: 864, left: 432, right: 432, header: 432, footer: 432 };
   const maxW = (page.width - margin.left - margin.right) / PX;
 
   const pages = [...root.querySelectorAll(':scope > .page')].filter(shown);
@@ -274,11 +275,11 @@ export async function bookletToDocx(root, { paper = 'letter', title = 'Instructi
   for (const pg of pages) {
     const rh = pg.querySelector(':scope > .runhead');
     const header = rh ? new D.Header({ children: [await flexLine(rh, maxW)] }) : new D.Header({ children: [new D.Paragraph('')] });
-    // Foot: "Instruction Booklet · Version N" on the left (not on the cover, which has its own), page number right.
+    // Foot: "Instructions Booklet, Version N" on the left (not on the cover, which has its own), page number right.
     const foot = pg.querySelector(':scope > .pagefoot');
     const small = { size: 18, color: '5A5A5A', font: 'Calibri' };
     const footer = new D.Footer({ children: [new D.Paragraph({ tabStops: [{ type: D.TabStopType.RIGHT, position: Math.round(maxW * PX) }],
-      children: [...(foot ? [new D.TextRun({ text: [...foot.querySelectorAll('div > *')].map((x) => x.textContent).join(' · '), italics: true, ...small })] : []),
+      children: [...(foot ? [new D.TextRun({ text: [...foot.querySelectorAll('div > *')].map((x) => x.textContent).join(', '), italics: true, ...small })] : []),
         new D.TextRun({ children: ['\t', D.PageNumber.CURRENT], ...small })] })] });
     const children = [];
     for (const k of pg.children) if (k !== foot) children.push(...await blocks(k, maxW));
@@ -290,7 +291,7 @@ export async function bookletToDocx(root, { paper = 'letter', title = 'Instructi
   }
 
   const doc = new D.Document({
-    title, creator: 'Instruction Booklet',
+    title, creator: 'Instructions Booklet',
     styles: { default: { document: { run: { font: 'Calibri', size: 22, color: '1C1C1C' } } } },
     numbering: { config: [{ reference: 'num', levels: [{ level: 0, format: D.LevelFormat.DECIMAL, text: '%1.', alignment: D.AlignmentType.START,
       style: { paragraph: { indent: { left: 360, hanging: 260 } } } }] }] },

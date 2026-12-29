@@ -51,7 +51,7 @@ function setPaper(paper, foot = '') {
   if (!st) { st = document.createElement('style'); st.id = 'paper-style'; document.head.appendChild(st); }
   const q = JSON.stringify(foot);   // a CSS string: same quoting rules for " and \
   st.textContent = `@media print { @page { size: ${paper === 'a4' ? 'A4' : 'letter'};
-    @bottom-left { content: ${q}; font: italic 9pt Roboto, Arial, sans-serif; color: #5a5a5a; } }
+    @bottom-left { vertical-align: bottom; padding-bottom: 0.3in; content: ${q}; font: italic 9pt Roboto, Arial, sans-serif; color: #5a5a5a; } }
     @page :first { @bottom-left { content: none; } } }`;
   document.documentElement.style.setProperty('--page-w', paper === 'a4' ? '210mm' : '8.5in');
   document.documentElement.style.setProperty('--page-h', paper === 'a4' ? '297mm' : '11in');
@@ -100,8 +100,8 @@ async function show() {
     }
     if (h.d !== lastData) return;                      // a newer link came in while drawing
     const c = model.d.contest;
-    document.title = [model.seriesName, c.ep ? `Ep ${c.ep}` : '', c.title].filter(Boolean).join(' · ') + (book ? ' · Puzzle Booklet' : ' · Instruction Booklet');
-    $('bar-title').textContent = [model.seriesName, c.title].filter(Boolean).join(' · ');
+    document.title = [model.seriesName, c.ep ? `Ep ${c.ep}` : '', c.title].filter(Boolean).join(', ') + (book ? ', Puzzle Booklet' : ', Instructions Booklet');
+    $('bar-title').textContent = [model.seriesName, c.title].filter(Boolean).join(', ');
     if (book) setSheetPaper(model.paper); else setPaper(model.d.layout.paper, footText(model));
     $('booklet').innerHTML = book ? '' : renderBooklet(model);
     $('booklet').hidden = false;

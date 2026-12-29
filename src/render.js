@@ -32,8 +32,8 @@ export function seriesMark(m, cls) {
 
 // Every page but the cover ends with this line (the cover has its own).  On paper the browser prints it
 // at the foot of every sheet instead (app.js, @page), so this one is screen-only.
-export const footText = (m) => `Instruction Booklet · Version ${m.d.version.n}`;
-const pageFoot = (m) => `<footer class="pagefoot"><div><em>Instruction Booklet</em><span>Version ${esc(m.d.version.n)}</span></div></footer>`;
+export const footText = (m) => `Instructions Booklet, Version ${m.d.version.n}`;
+const pageFoot = (m) => `<footer class="pagefoot"><div><em>Instructions Booklet</em><span>Version ${esc(m.d.version.n)}</span></div></footer>`;
 
 function runningHead(m) {
   const c = m.d.contest;
@@ -62,7 +62,7 @@ function cover(m) {
     <div class="links">
       ${links.length ? `<div class="label">Important links</div>
       <dl>${links.map(([t, h]) => `<dt>${t}</dt><dd>${ext(h)}</dd>`).join('')}</dl>` : ''}
-      <div class="cover-foot"><em>Instruction Booklet</em><span>Version ${esc(m.d.version.n)}</span></div>
+      <div class="cover-foot"><em>Instructions Booklet</em><span>Version ${esc(m.d.version.n)}</span></div>
     </div>
   </section>`;
 }
@@ -172,7 +172,8 @@ const solveLink = (href) => (href.length > LONG_LINK ? ext(href, 'Penpa link') :
 function card(m, t) {
   const nums = t.puzzles.map((p) => p.no);
   const pts = t.points.length ? `${t.points.join(' + ')} ${t.points.length === 1 && t.points[0] === 1 ? 'point' : 'points'}` : '';
-  return `<article class="card" id="type-${esc(t.id)}"${t.fit ? ` style="--fit: ${t.fit.toFixed(1)}px"` : ''}>
+  const style = [t.fit && `--fit: ${t.fit.toFixed(1)}px`, t.gridW && `--grid-w: ${Math.ceil(t.gridW)}px`].filter(Boolean).join('; ');
+  return `<article class="card" id="type-${esc(t.id)}"${style ? ` style="${style}"` : ''}>
     <header><span class="nums">${esc(nums.join(', ') || '–')}</span><h3>${esc(t.title)}</h3><span class="pts">${esc(pts)}</span></header>
     <p class="rule">${esc(t.rule)}${t.ruleNote ? ` <span class="rule-note">${esc(t.ruleNote)}</span>` : ''}</p>
     ${t.note ? `<p class="tnote">${esc(t.note)}</p>` : ''}
@@ -227,7 +228,7 @@ function blocks(m, after) {
     .map((b) => `<section class="page block">${runningHead(m)}${b.title ? `<h2>${esc(b.title)}</h2>` : ''}<div class="md">${md(b.md)}</div>${pageFoot(m)}</section>`).join('');
 }
 
-// Optional heading colour (theme.heading): page titles, section and card headings, the running-head rule
+// Optional heading colour (theme.heading): page titles, section and card headings, the line under a card heading
 // and the small labels.  Empty = the usual near-black headings.
 export const headColor = (d) => (/^#[0-9a-f]{6}$/i.test(d.theme?.heading || '') ? d.theme.heading : '');
 

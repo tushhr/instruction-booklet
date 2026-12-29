@@ -83,8 +83,9 @@ export async function build(raw, { onProgress } = {}) {
   const c = d.contest;
   const fit = +d.layout.fit || 204;                    // px: every example drawing has the same size, unless a cell size is set
   const goodCell = (x) => +x >= 2 && +x <= 60;         // mm
-  // The width left for one picture: half the sheet, less its side margins (0.65in) and the gap (see .page, .pair).
-  const room = ((d.layout.paper === 'a4' ? 210 * MM : 8.5 * 96) - 1.3 * 96 - 32) / 2;
+  // The cell size comes first: example and solution stand side by side when both fit, else one below the other
+  // (see .pair).  The widest a picture can be is the sheet less its side margins (0.3in, see .page).
+  const room = (d.layout.paper === 'a4' ? 210 * MM : 8.5 * 96) - 0.6 * 96;
   if (d.layout.cell && !goodCell(d.layout.cell)) warn.push('Examples: the cell size must be between 2 and 60 mm.');
 
   // --- puzzles and their numbers
@@ -185,11 +186,12 @@ export async function build(raw, { onProgress } = {}) {
       if (!tp.exampleSize && t.exampleSize) tp.exampleSize = t.exampleSize;
     }
     if (!tp.exampleSize && lib) tp.exampleSize = lib.size;
+    const drawn = [tp.example, tp.solution].map(svgSize).filter(Boolean);
+    const wide = Math.max(0, ...drawn.map((s) => s.w));
+    tp.gridW = Math.min(room, wide);
     if (cell) {
-      const drawn = [tp.example, tp.solution].map(svgSize).filter(Boolean);
-      const wide = Math.max(0, ...drawn.map((s) => s.w));
       if (drawn.length) tp.fit = Math.min(room, Math.max(drawn[0].w, drawn[0].h));   // an uploaded picture beside it matches
-      if (wide > room + 1) warn.push(`${label()}: at ${cell} mm per cell its example is too wide for half a page, so it was made ${Math.round((1 - room / wide) * 100)}% smaller. Use a smaller cell size.`);
+      if (wide > room + 1) warn.push(`${label()}: at ${cell} mm per cell its example is too wide for the page, so it was made ${Math.round((1 - room / wide) * 100)}% smaller. Use a smaller cell size.`);
     }
     const filled = fill(ruleTpl, tp.sizes.length ? tp.sizes : [tp.exampleSize].filter(Boolean));
     tp.rule = filled.text;

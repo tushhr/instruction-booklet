@@ -18,7 +18,7 @@ const KEYS = { instructions: 'instruction-booklet:draft', puzzles: 'instruction-
 const PENPA = 'https://swaroopg92.github.io/penpa-edit/';
 
 let state = withDefaults({});
-const isBook = () => state.kind === 'puzzles';   // a puzzle booklet, not an instruction booklet
+const isBook = () => state.kind === 'puzzles';   // a puzzle booklet, not an instructions booklet
 let timer = null, lastEncoded = '', lastD = '';
 let shownD = '';                   // the booklet the preview has finished drawing
 let sec = 'contest';
@@ -140,7 +140,7 @@ function imageField(label, p, { hint = '', max = 560, opt = true } = {}) {
   const up = v.startsWith('data:');
   return `<div class="f wide">${head(label, { hint, opt })}
     <div class="imgrow">
-      ${up ? `<img class="thumb" src="${esc(v)}" alt=""><span class="muted small">Uploaded · about ${Math.max(1, Math.round(v.length / 1000))} KB in the link</span>`
+      ${up ? `<img class="thumb" src="${esc(v)}" alt=""><span class="muted small">Uploaded, about ${Math.max(1, Math.round(v.length / 1000))} KB in the link</span>`
       : `<input type="url" data-bind="${p}" value="${esc(v)}" placeholder="https://…/image.png" aria-label="${esc(label)} link">`}
       <button type="button" data-act="img-up">Upload…</button><input type="file" accept="image/*" data-upload="${p}" data-max="${max}" hidden>
       ${v ? `<button type="button" class="x" data-act="img-del" data-path="${p}" title="Remove image" aria-label="Remove ${esc(label)}">×</button>` : ''}
@@ -245,7 +245,7 @@ function typeCard(t, i) {
   const bad = typeWarnings(id);
   const shut = typeOpen.has(String(id)) ? !typeOpen.get(String(id)) : (isLib && !!t.lib && !bad.length);
   const meta = bad.length ? `⚠ ${bad.length} to check`
-    : [isLib ? 'library' : 'custom', exampleSize(t), used.length ? used.join(', ') : 'not used yet'].filter(Boolean).join(' · ');
+    : [isLib ? 'library' : 'custom', exampleSize(t), used.length ? used.join(', ') : 'not used yet'].filter(Boolean).join(', ');
   const sizeTitle = `<label class="chk f wide"><input type="checkbox" data-bind="types.${i}.sizeInTitle" data-kind="bool"${(t.sizeInTitle ?? state.layout?.sizeInTitle) ? ' checked' : ''}>
         Show the grid size in the title, e.g. (${esc(sizesOf(id) || '9x9')})</label>`;
   // A custom rule is typed by hand, so a note under it is only shown when an older booklet has one.
@@ -429,7 +429,7 @@ function puzzlesPane() {
     <div id="puzzles">${state.puzzles.map(isBook() ? bookRow : puzzleRow).join('') || '<p class="emptytxt">No puzzles yet.</p>'}</div>
     <div class="adds"><button type="button" class="add" data-act="puz-add">+ Add puzzle</button>
       <span class="total">Total <b id="total">${total()}</b> points</span></div>
-    ${isBook() ? (state.key ? `<div class="tobook"><button type="button" data-act="sync">Update from the instruction booklet…</button>
+    ${isBook() ? (state.key ? `<div class="tobook"><button type="button" data-act="sync">Update from the instructions booklet…</button>
       <span class="muted small">Paste its Share link. You see every change first, and your Penpa links stay.</span></div>` : '') : ''}`;
 }
 
@@ -459,7 +459,7 @@ function morePane() {
       ${listField('Thanks', 'credits.thanks', { ph: 'Rohan Rao, for the logo', add: 'Add a thank-you line', opt: true })}
       <div class="wide">${check('Penpa-edit by opt-pan; Penpa+ by Swaroop Guggilam', 'credits.penpa')}</div>
       <div class="f wide">
-        <div class="lock"> Booklet tool by Tushar Maheshwari · tushhr.github.io/instruction-booklet</div></div>
+        <div class="lock"> Booklet tool by Tushar Maheshwari, tushhr.github.io/instruction-booklet</div></div>
     </div>
     <h3>Extra pages</h3>
     <div id="blocks">${state.blocks.map(blockCard).join('')}</div>
@@ -536,7 +536,7 @@ function renderHeader() {
   $('h-title').textContent = c.title || 'Untitled booklet';
   const s = seriesName();
   setMode(mode());
-  $('h-series').textContent = (s ? `· ${s}${c.ep ? ' #' + c.ep : ''}` : '') + (isBook() ? ' · Puzzle booklet' : '');
+  $('h-series').textContent = [s ? `${s}${c.ep ? ' #' + c.ep : ''}` : '', isBook() ? 'Puzzle booklet' : ''].filter(Boolean).join(', ');
   const made = !isBook() && state.key && readDraft('puzzles')?.key === state.key;    // this contest already has one
   $('to-book').textContent = made ? 'Update the puzzle booklet' : 'Make the puzzle booklet';
   $('to-book').title = made ? 'Opens it and shows what changed here since the last update.'
@@ -813,7 +813,7 @@ async function loadLibraryList() {
       const r = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${repo}@${ref}?structure=flat`);
       const j = await r.json();
       const slugs = new Set(j.files.map((f) => /^\/puzzles\/([^/]+)\/meta\.json$/.exec(f.name)?.[1]).filter(Boolean));
-      for (const s of slugs) { const m = /(\d+x\d+)$/.exec(s); out.push([`${lib}:${s}`, `${humanize(s)}${m ? ' · ' + m[1] : ''} · ${lib}`]); }
+      for (const s of slugs) { const m = /(\d+x\d+)$/.exec(s); out.push([`${lib}:${s}`, `${humanize(s)}${m ? ', ' + m[1] : ''}, ${lib}`]); }
     } catch { /* the field still accepts a typed reference */ }
   }));
   out.sort((a, b) => a[1].localeCompare(b[1]));
@@ -855,7 +855,7 @@ function acShow(input) {
   const hits = acMatches(input.value);
   const typed = input.value.trim();
   ul.innerHTML = hits.length
-    ? hits.map((x, k) => `<li role="option" data-v="${esc(x.value)}"${k === 0 ? ' class="on"' : ''}><b>${esc(x.name)}</b> <span>${esc(x.label.split(' · ').slice(1).join(' · '))}</span></li>`).join('')
+    ? hits.map((x, k) => `<li role="option" data-v="${esc(x.value)}"${k === 0 ? ' class="on"' : ''}><b>${esc(x.name)}</b> <span>${esc(x.label.split(', ').slice(1).join(', '))}</span></li>`).join('')
     : (typed ? `<li class="none">${LIB.length ? 'Nothing matches' : 'Loading the library list…'}</li>` : '');
   ul.hidden = !ul.innerHTML;
   input.setAttribute('aria-expanded', String(!ul.hidden));
@@ -919,13 +919,13 @@ function showStart() {
     const draft = readDraft(kind);
     if (!draft) return '';
     const s = draft.contest?.seriesName || SERIES[draft.contest?.series ?? DEFAULTS.contest.series]?.name;
-    const meta = [kind === 'puzzles' ? 'Puzzle booklet' : 'Instruction booklet', s, ago(+localStorage.getItem(KEYS[kind] + '-at'))].filter(Boolean).join(' · ');
-    return `<div class="resume"><div>Continue <b>${esc(draft.contest?.title ? `“${draft.contest.title}”` : 'your last booklet')}</b> <span class="muted">· ${esc(meta)}</span></div>
+    const meta = [kind === 'puzzles' ? 'Puzzle booklet' : 'Instructions booklet', s, ago(+localStorage.getItem(KEYS[kind] + '-at'))].filter(Boolean).join(', ');
+    return `<div class="resume"><div>Continue <b>${esc(draft.contest?.title ? `“${draft.contest.title}”` : 'your last booklet')}</b> <span class="muted">${esc(meta)}</span></div>
       <button type="button" class="primary" data-act="resume" data-kind-of="${kind}">Continue</button></div>`;
   }).join('');
   $('app').hidden = true;
   $('start').hidden = false;
-  document.title = 'Instruction Booklet · Editor';
+  document.title = 'Instructions Booklet Editor';
   window.scrollTo(0, 0);
 }
 
@@ -952,11 +952,11 @@ async function okToReplace(what, kind = '') {
 async function pickTemplate(k, kind = '') {
   const t = TEMPLATES[k];
   if (!t) return;
-  if (!(await okToReplace(`Start a new ${k === 'blank' ? 'blank' : t.label} ${kind ? 'puzzle booklet' : 'instruction booklet'}`, kind))) return;
+  if (!(await okToReplace(`Start a new ${k === 'blank' ? 'blank' : t.label} ${kind ? 'puzzle booklet' : 'instructions booklet'}`, kind))) return;
   setState(kind ? puzzleTemplate(k) : structuredClone(t.data), true);
 }
 
-// The puzzle booklet of this contest.  The instruction booklet stays as it is, in its own place.  When this browser
+// The puzzle booklet of this contest.  The instructions booklet stays as it is, in its own place.  When this browser
 // already has the puzzle booklet with the same key, that one is updated instead.
 async function makeBook() {
   if (isBook()) return;
@@ -964,12 +964,12 @@ async function makeBook() {
   await update();                                    // the latest typing too, before leaving it
   const ib = toData(), old = readDraft('puzzles');
   if (old?.key === ib.key) { setState(old, true); setSec('puzzles'); await syncWith(ib); return; }
-  if (!(await okToReplace('Make the puzzle booklet from this instruction booklet', 'puzzles'))) return;
+  if (!(await okToReplace('Make the puzzle booklet from this instructions booklet', 'puzzles'))) return;
   setState(bookFromInstructions(ib), true);
   setSec('puzzles');
 }
 
-// Asks for an instruction booklet link and reads it.  Null when cancelled or unreadable (already said).
+// Asks for an instructions booklet link and reads it.  Null when cancelled or unreadable (already said).
 async function readLink(msg, ok) {
   const link = await ask(msg, { ok, input: true, placeholder: 'https://…/instruction-booklet/#d=…' });
   if (!link) return null;
@@ -996,11 +996,11 @@ async function newContest() {
   if (ok) setState(asNewContest(toData()), true);
 }
 
-// ---------- puzzle booklet: update from the instruction booklet ----------
+// ---------- puzzle booklet: update from the instructions booklet ----------
 
 async function syncFromLink() {
   if (!isBook()) return;
-  const ib = await readLink('Paste the Share link of the instruction booklet', 'Compare');
+  const ib = await readLink('Paste the Share link of the instructions booklet', 'Compare');
   if (ib) await syncWith(ib);
 }
 
@@ -1013,7 +1013,7 @@ async function syncWith(ib) {
   state = withDefaults(r.finish(choices));
   renderForm();
   await update();
-  if (!some) await ask('This puzzle booklet is up to date with the instruction booklet.', { ok: 'OK' });
+  if (!some) await ask('This puzzle booklet is up to date with the instructions booklet.', { ok: 'OK' });
 }
 
 // Shows every change; resolves to { id: 'ib' | 'pb' } for the conflicts, or null when cancelled.
@@ -1023,10 +1023,10 @@ function askChanges(items) {
   const list = (title, sub, xs, row) => (xs.length ? `<section><h3>${title} (${xs.length})</h3><p class="muted small">${sub}</p>${xs.map(row).join('')}</section>` : '');
   $('sync-list').innerHTML =
     list('Conflicts: choose one for each', 'These are different in the two booklets.', of('conflict'), (i) => `<fieldset><legend>${esc(i.label)}</legend>
-      <label><input type="radio" name="c${i.id}" value="ib" required><span><b>Instruction booklet</b> ${esc(i.ib)}</span></label>
+      <label><input type="radio" name="c${i.id}" value="ib" required><span><b>Instructions booklet</b> ${esc(i.ib)}</span></label>
       <label><input type="radio" name="c${i.id}" value="pb"><span><b>Puzzle booklet</b> ${esc(i.pb)}</span></label>${note(i)}</fieldset>`)
-    + list('Will be updated', 'Changed only in the instruction booklet.', of('update'), (i) => `<div class="chg"><b>${esc(i.label)}</b><div>${i.pb ? `<del>${esc(i.pb)}</del> → ` : ''}<ins>${esc(i.ib)}</ins></div>${note(i)}</div>`)
-    + list('Stays as it is here', 'Changed only in this puzzle booklet.', of('kept'), (i) => `<div class="chg"><b>${esc(i.label)}</b><div>${esc(i.pb)} <span class="muted">(instruction booklet: ${esc(i.ib)})</span></div></div>`);
+    + list('Will be updated', 'Changed only in the instructions booklet.', of('update'), (i) => `<div class="chg"><b>${esc(i.label)}</b><div>${i.pb ? `<del>${esc(i.pb)}</del> → ` : ''}<ins>${esc(i.ib)}</ins></div>${note(i)}</div>`)
+    + list('Stays as it is here', 'Changed only in this puzzle booklet.', of('kept'), (i) => `<div class="chg"><b>${esc(i.label)}</b><div>${esc(i.pb)} <span class="muted">(instructions booklet: ${esc(i.ib)})</span></div></div>`);
   d.returnValue = '';
   d.showModal();
   $('sync-list').scrollTop = 0;

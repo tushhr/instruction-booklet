@@ -17,7 +17,7 @@ export const ORGANIZER = { name: 'Logic Masters India', logo: LOGOS + 'lmi-mark.
 export const DEFAULTS = {
   v: 1,
   kind: 'instructions',                             // or 'puzzles': the puzzle booklet (puzzlebook.js)
-  key: '',                                          // joins an instruction booklet and its puzzle booklet (sync.js)
+  key: '',                                          // joins an instructions booklet and its puzzle booklet (sync.js)
   lib: { puzzle: 'main', sudoku: 'main' },          // library commits; pin them before publishing
   contest: {
     series: 'SM', seriesName: null, ep: null, title: '', authors: [],
@@ -34,7 +34,7 @@ export const DEFAULTS = {
     onlineFaq: 'https://logicmastersindia.com/live/faq-online-solving.asp'
   },
   scoring: {
-    penalty: [90, 70, 40, 0],                         // % a puzzle can still score after 1, 2, 3 … wrong attempts
+    penalty: [90, 70, 40, 10, 0],                     // % a puzzle can still score after 1, 2, 3 … wrong attempts
     bonus: { perMin: 1, when: 'all-correct' },        // perMin 0 = no bonus
     ranking: ['Most total points', 'Earliest final submission, to the second (wrong submissions ignored)']
   },
