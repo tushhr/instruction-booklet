@@ -121,7 +121,7 @@ a.url { overflow-wrap: anywhere; word-break: break-all; font-size: .92em; }
 /* puzzle cards: rule on top, example left, solution right, answer boxes below */
 .card { margin-top: 20px; break-inside: avoid; }
 .card + .card { margin-top: 26px; }
-.card header { display: flex; align-items: baseline; gap: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--head); }
+.card header { display: flex; align-items: baseline; gap: 14px; }
 .card .nums { font-size: 21px; font-weight: 600; line-height: 1.15; color: var(--head); }
 .card h3 { margin: 0; flex: 1; font-size: 21px; color: var(--head); }
 .card .pts { font-size: 14px; line-height: 1.15; color: var(--muted); white-space: nowrap; }

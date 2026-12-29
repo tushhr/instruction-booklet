@@ -194,7 +194,8 @@ export async function build(raw, { onProgress } = {}) {
     const filled = fill(ruleTpl, tp.sizes.length ? tp.sizes : [tp.exampleSize].filter(Boolean));
     tp.rule = filled.text;
     tp.ruleNote = filled.note;
-    tp.caption = exampleCaption(tp.exampleSize, tp.sizes);
+    // Not needed for now, may come back: "Example (6x6). Contest puzzles: 9x9, 10x10" above the example.
+    // tp.caption = exampleCaption(tp.exampleSize, tp.sizes);
     // Custom types: the typed key counts.  Older booklets have key lines read from Penpa; those still show when
     // every cell of them could be read ("?" = a cell with no digit, e.g. lines or a margin row).
     const typed = t.lib ? '' : String(t.answer || '').trim();
