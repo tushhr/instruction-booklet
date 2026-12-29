@@ -182,12 +182,12 @@ body.mode-print .page { max-width: none; }
 /* ---------- puzzle booklet: fixed sheets, the same on screen and on paper (puzzlebook.js) ---------- */
 .kind-puzzles .bar .seg, .kind-puzzles #docx { display: none; }
 .sheet { position: relative; display: flex; flex-direction: column; width: var(--sheet-w); height: var(--sheet-h); margin: 0 auto 24px; padding: var(--sheet-m); background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); overflow: hidden; }
-.pb-no { flex: none; height: 7mm; font-size: 12px; text-align: right; color: var(--muted); }
+.pb-no { flex: none; height: 5mm; font-size: 12px; text-align: right; color: var(--muted); }
 .cover-sheet .pb-no { visibility: hidden; }
 .pb-body { flex: 1; min-height: 0; }
-.pb-foot { flex: none; display: flex; justify-content: space-between; align-items: center; height: 10mm; margin-top: 3mm; padding-top: 2mm; border-top: 1px solid var(--rule); font-weight: 600; font-size: 15px; }
+.pb-foot { flex: none; display: flex; justify-content: space-between; align-items: center; height: 8mm; margin-top: 2mm; padding-top: 1mm; border-top: 1px solid var(--rule); font-weight: 600; font-size: 15px; }
 .pb-mark { display: flex; align-items: center; gap: 8px; }
-.pb-mark img { height: 7mm; width: auto; }
+.pb-mark img { height: 6mm; width: auto; }
 .pb-group + .pb-group { margin-top: 9mm; }
 .pb-title { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 1.5mm; border-bottom: 1px solid var(--head); }
 .pb-title h2 { margin: 0; font-size: 20px; color: var(--head); }

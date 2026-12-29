@@ -105,28 +105,28 @@ function rules(m) {
     <h2>General Information</h2>
     <div class="rlist">
       ${part('How to participate', [
-        'Read the rules for every type in this booklet.',
-        `${m.dates ? `Between <strong>${esc(m.dates)}</strong>, log` : 'Log'} in at the ${m.links.submission ? ext(m.links.submission, 'submission page') : 'submission page'}${m.organizer ? ' with your LMI id' : ''}.`,
-        `Click <strong>Start</strong>. The ${esc(c.duration)}-minute timer begins.`
-      ], 'ol')}
+    'Read the rules for every type in this booklet.',
+    `${m.dates ? `Between <strong>${esc(m.dates)}</strong>, log` : 'Log'} in at the ${m.links.submission ? ext(m.links.submission, 'submission page') : 'submission page'}${m.organizer ? ' with your LMI id' : ''}.`,
+    `Click <strong>Start</strong>. The ${esc(c.duration)}-minute timer begins.`
+  ], 'ol')}
       ${P.paper ? part('Solving on paper', [
-        `Download the ${m.organizer ? 'password-protected ' : ''}puzzle booklet${c.bookletPages ? ` (${esc(c.bookletPages)} pages)` : ''} before you start.`,
-        m.organizer && 'The password appears when you click Start.'
-      ]) : ''}
+    `Download the ${m.organizer ? 'password-protected ' : ''}puzzle booklet${c.bookletPages ? ` (${esc(c.bookletPages)} pages)` : ''} before you start.`,
+    m.organizer && 'The password appears when you click Start.'
+  ]) : ''}
       ${P.online ? part('Solving online (Penpa)', [
-        m.links.onlineFaq && `Read the ${ext(m.links.onlineFaq, 'online solving FAQ')} first.`,
-        'You must still type the answer key in the box below each puzzle. Only submitted keys score.',
-        P.paper && 'You can mix paper and online freely.'
-      ]) : ''}
+    m.links.onlineFaq && `Read the ${ext(m.links.onlineFaq, 'online solving FAQ')} first.`,
+    'You must still type the answer key in the box below each puzzle. Only submitted keys score.',
+    P.paper && 'You can mix paper and online freely.'
+  ]) : ''}
       ${d.scoring.ranking.length ? part('Ranking', d.scoring.ranking.map(esc), 'ol') : ''}
       ${part('Fair play', [`No outside help of any kind: no other person, prepared notes, books, calculators, computers or tools${P.paper && P.tools ? ` other than ${esc(P.tools)}` : ''}.`])}
       ${part('Credits', [
-        c.authors.length && `Puzzles: <strong>${esc(list(c.authors))}</strong>`,
-        credits.testers.length && `Testing: ${esc(list(credits.testers))}`,
-        ...credits.thanks.map(esc),
-        credits.penpa && 'Penpa-edit by opt-pan; Penpa+ by Swaroop Guggilam',
-        `Booklet tool and example puzzles: Tushar Maheshwari, ${url('https://tushhr.github.io/instruction-booklet/')}`
-      ])}
+    c.authors.length && `Puzzles: <strong>${esc(list(c.authors))}</strong>`,
+    credits.testers.length && `Testing: ${esc(list(credits.testers))}`,
+    ...credits.thanks.map(esc),
+    credits.penpa && 'Penpa-edit by opt-pan; Penpa+ by Swaroop Guggilam',
+    `Booklet tool by Tushar Maheshwari, ${url('https://tushhr.github.io/instruction-booklet/')}`
+  ])}
       ${d.version.changes.length ? part(`Version ${esc(d.version.n)}`, d.version.changes.map(esc)) : ''}
     </div>
     ${pageFoot(m)}

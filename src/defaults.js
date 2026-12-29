@@ -17,6 +17,7 @@ export const ORGANIZER = { name: 'Logic Masters India', logo: LOGOS + 'lmi-mark.
 export const DEFAULTS = {
   v: 1,
   kind: 'instructions',                             // or 'puzzles': the puzzle booklet (puzzlebook.js)
+  key: '',                                          // joins an instruction booklet and its puzzle booklet (sync.js)
   lib: { puzzle: 'main', sudoku: 'main' },          // library commits; pin them before publishing
   contest: {
     series: 'SM', seriesName: null, ep: null, title: '', authors: [],
@@ -50,12 +51,12 @@ export const DEFAULTS = {
   version: { n: 1, changes: [] },
   layout: {
     fit: 204,                                         // px: the longer side of every example grid, outside clues included
-    cell: null,                                       // mm: one cell of every example, instead of fit; a type may have its own
+    cell: 8,                                          // mm: one cell of every example; 0 = use fit instead; a type may have its own
     paper: 'letter',
     sizeInTitle: false                                // old global default; each type now has its own sizeInTitle
   },
   // Puzzle booklet only.  paper: a4, letter, a3 or custom (w x h mm).  cell: mm; a puzzle may have its own.
-  pb: { paper: 'a4', w: 210, h: 297, cell: 10, cover: false, rules: true, keyFormat: true },
+  pb: { paper: 'a4', w: 210, h: 297, cell: 8, cover: false, rules: true, keyFormat: true },
   theme: { heading: '' },                             // heading colour (#rrggbb); empty = the usual near-black
   types: [],
   puzzles: [],
@@ -211,7 +212,7 @@ export const TEMPLATES = {
 };
 
 // IPC and ISC are solved on paper in a hall: a cover with a name box, no answer keys.
-const bookPages = (series) => (series === 'IPC' || series === 'ISC' ? { pb: { cover: true, keyFormat: false } } : {});
+export const bookPages = (series) => (series === 'IPC' || series === 'ISC' ? { pb: { cover: true, keyFormat: false } } : {});
 
 // The same start for a puzzle booklet: the series, and its library types; the setter adds the Penpa links.
 export function puzzleTemplate(key) {
@@ -221,20 +222,6 @@ export function puzzleTemplate(key) {
     v: 1, kind: 'puzzles', contest, ...(links ? { links } : {}), types: keep,
     puzzles: puzzles.filter((p) => ids.has(p.type)),
     ...bookPages(key)
-  };
-}
-
-// A puzzle booklet for the same contest as an instruction booklet: its details, types (names, rules, answer key
-// formats) and puzzles (numbers, sizes, points).  Only the contest puzzles' own Penpa links are missing: the ones
-// in the instruction booklet are its examples, so they stay behind.
-export function bookFromInstructions(ib) {
-  const { contest = {}, links, theme, lib, types = [], puzzles = [] } = structuredClone(ib);
-  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
-  return {
-    v: 1, kind: 'puzzles', contest, ...pick({ links, theme, lib }, ['links', 'theme', 'lib']),
-    types: types.map((t, i) => ({ id: t.id ?? i + 1, ...pick(t, ['lib', 'name', 'keyFormat', 'note']), ...(t.rule?.text ? { rule: { text: t.rule.text } } : {}) })),
-    puzzles: puzzles.map((p) => pick(p, ['no', 'type', 'size', 'pts'])),
-    ...(contest.seriesName ? {} : bookPages(contest.series))
   };
 }
 

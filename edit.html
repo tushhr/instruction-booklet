@@ -1114,6 +1114,7 @@
     }
 
     #ask,
+    #sync,
     #pdfask {
       border: 1px solid var(--ink);
       border-radius: 8px;
@@ -1123,6 +1124,7 @@
     }
 
     #ask::backdrop,
+    #sync::backdrop,
     #pdfask::backdrop {
       background: rgba(0, 0, 0, .35);
     }
@@ -1159,10 +1161,85 @@
     }
 
     #ask .btns,
+    #sync .btns,
     #pdfask .btns {
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+    }
+
+    #sync {
+      width: min(620px, 94vw);
+    }
+
+    #sync p {
+      margin: 0 0 10px;
+    }
+
+    #sync-list {
+      max-height: 58vh;
+      overflow-y: auto;
+      margin-bottom: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    #sync h3 {
+      margin: 0 0 2px;
+      color: var(--ink);
+    }
+
+    #sync section + section {
+      margin-top: 18px;
+    }
+
+    #sync fieldset,
+    #sync .chg {
+      margin: 0 0 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      min-width: 0;
+      white-space: pre-line;
+    }
+
+    #sync fieldset {
+      border-color: var(--saffron);
+      white-space: normal;
+    }
+
+    #sync legend {
+      font-weight: 600;
+      padding: 0 4px;
+    }
+
+    #sync label {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      padding: 4px 0;
+      cursor: pointer;
+    }
+
+    #sync input {
+      width: auto;
+      min-height: 0;
+      flex: none;
+    }
+
+    #sync del {
+      color: var(--muted);
+    }
+
+    #sync ins {
+      text-decoration: none;
+      font-weight: 600;
+      color: var(--green);
+    }
+
+    #sync .note {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: var(--saffron);
     }
 
     /* ---------- phone: the form only; the preview opens as a full-screen sheet ---------- */
@@ -1322,7 +1399,8 @@
     <h2 class="second">Puzzle booklet</h2>
     <p class="sub">The contest puzzles, ready to print. Pick your series to start a new one.</p>
     <div class="cards" id="book-cards"></div>
-    <p class="openlink">Have a booklet link? <button type="button" data-act="open-link">Open it</button></p>
+    <p class="openlink">Have a booklet link? <button type="button" data-act="open-link">Open it</button> &nbsp; Have a
+      puzzle booklet file? <button type="button" data-act="book-open">Open it</button></p>
     <div data-footer></div>
   </section>
 
@@ -1341,8 +1419,10 @@
                 ISC, Monthly</small></button></li>
           <li><button type="button" data-act="new-blank">Blank booklet <small>Any contest, no LMI
                 branding</small></button></li>
-          <li class="ib-only"><button type="button" data-act="to-book">Puzzle booklet from this one <small>Same contest, types
+          <li class="ib-only"><button type="button" data-act="to-book">Puzzle booklet for this one <small>Same contest, types
                 and points. Add only the puzzle links.</small></button></li>
+          <li class="ib-only"><button type="button" data-act="new-contest">New contest from this one <small>Copies everything,
+                for the next episode or round</small></button></li>
           <li><button type="button" data-act="open-link">Open a booklet link…</button></li>
         </ul>
       </div>
@@ -1356,6 +1436,19 @@
           <li><button type="button" data-act="dl-docx">Word (.docx) <span class="norec">Not preferred</span><small>Only
                 if you want to add something of your own (an extra front page, logos) in Word. The layout can shift
                 there.</small></button></li>
+        </ul>
+      </div>
+      <div class="menu book-only">
+        <button type="button" data-menu="file" aria-haspopup="true" aria-expanded="false">File ▾</button>
+        <ul id="menu-file" hidden>
+          <li><button type="button" data-act="sync">Update from the instruction booklet… <small>Paste its Share link and see
+                what changed</small></button></li>
+          <li>
+            <hr>
+          </li>
+          <li><button type="button" data-act="book-save">Save file <small>A backup, or to continue on another device. It holds
+                the contest puzzles: share it only with people you trust.</small></button></li>
+          <li><button type="button" data-act="book-open">Open file…</button></li>
         </ul>
       </div>
       <button type="button" class="primary" id="copy" data-act="copy">Share link</button>
@@ -1429,6 +1522,20 @@
       <div class="btns">
         <button type="submit" value="cancel" id="ask-cancel">Cancel</button>
         <button type="submit" value="ok" id="ask-ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <input type="file" id="book-file" accept=".json,application/json" hidden>
+
+  <dialog id="sync" aria-labelledby="sync-title">
+    <form method="dialog">
+      <p><b id="sync-title">Update from the instruction booklet?</b></p>
+      <div id="sync-list"></div>
+      <p class="muted small">Penpa links and cell sizes of the puzzles that stay are not changed.</p>
+      <div class="btns">
+        <button type="submit" value="cancel" formnovalidate>Cancel</button>
+        <button type="submit" value="ok" class="primary">Update</button>
       </div>
     </form>
   </dialog>

@@ -28,20 +28,26 @@ opening the editor again lets you continue it.
 **Download → PDF** is the one to use. **Download → Word** gives an editable `.docx`; use it only if you want to
 add something of your own (an extra front page, logos), since the layout can shift in Word.
 
-**Example size:** every example grid is drawn equally big. To set the size of one cell instead, in mm, use *Cell size*
-on a puzzle type, or *Example cell size* under **More → Advanced** for all types. A grid never gets wider than half the page.
+**Example size:** one cell of every example grid is 8 mm. To change it, use *Cell size* on a puzzle type, or
+*Example cell size* under **More → Advanced** for all types (0 = all grids are drawn equally big). A grid never gets wider than half the page.
 
 ## Puzzle booklet
 
 The start page makes two kinds of booklet. A **puzzle booklet** holds the contest puzzles themselves and is only ever
-a PDF. It has no link: it stays in the browser it was made in.
+a PDF. It has no link: it stays in the browser it was made in, or in a file you save.
 
 - **From an instruction booklet:** *Make the puzzle booklet* in its **Puzzles** section (also under **New**) copies the
   contest, types, sizes and points, so only the puzzle links are left to add. The instruction booklet is not changed.
+- **Keeping it in step:** the two share a key. After changing the instruction booklet, use **File → Update from the
+  instruction booklet** in the puzzle booklet and paste the new Share link. It lists every change first, and asks which
+  one to keep where both booklets changed. Penpa links and cell sizes stay. A link with another key is refused.
+- **Next contest from an old booklet:** use **New → New contest from this one**, so it gets its own key.
+- **File → Save file / Open file** keeps a backup or moves the booklet to another device. The file holds the contest
+  puzzles, so share it only with people you trust.
 - **Puzzle types** give the name, rule and answer key format, from the library or typed.
 - **Puzzles:** every grid is drawn from the setter's own Penpa link. A link from any Penpa site works, as long as
   the puzzle after `&p=` is complete. Short links cannot be read.
-- **Page:** A4, Letter, A3 or any size in mm; the cell size in mm (a puzzle can have its own); cover, rules and
+- **Page:** A4, Letter, A3 or any size in mm; the cell size in mm, 8 by default (a puzzle can have its own); cover, rules and
   answer key format on or off.
 
 **Download PDF** can lock the file with a password. It is encrypted with AES-256 in the browser, so neither the puzzles

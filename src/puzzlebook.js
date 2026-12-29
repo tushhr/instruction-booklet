@@ -11,7 +11,8 @@ import { esc, seriesMark, headColor } from './render.js';
 
 const PX = 96 / 25.4;                                  // CSS px per mm
 export const PAPERS = { a4: [210, 297], letter: [215.9, 279.4], a3: [297, 420] };
-export const MARGIN = 14;                              // mm, all round
+export const MARGIN = 14;                              // mm, left and right
+const MARGIN_Y = 8;                                    // mm, above the page number and below the foot
 
 // Paper in mm: a known name, or the setter's own width and height.
 export function paperSize(pb) {
@@ -50,8 +51,8 @@ export async function buildPuzzleBook(raw, { onProgress } = {}) {
   for (const [lib, ref] of Object.entries(d.lib)) if (ref === 'main' && d.types.some((t) => t.lib?.startsWith(lib + ':'))) warn.push(`Library "${lib}" is not pinned to a commit; this booklet may change when the library changes.`);
   if (pb.paper === 'custom' && ![+pb.w, +pb.h].every((x) => x >= 80 && x <= 1500)) warn.push('Page: the custom paper size needs a width and height between 80 and 1500 mm. A4 is used until then.');
   const goodCell = (x) => +x >= 2 && +x <= 60;
-  if (!goodCell(pb.cell)) warn.push('Page: the cell size must be between 2 and 60 mm. 10 mm is used until then.');
-  const cellMm = goodCell(pb.cell) ? +pb.cell : 10;
+  if (!goodCell(pb.cell)) warn.push('Page: the cell size must be between 2 and 60 mm. 8 mm is used until then.');
+  const cellMm = goodCell(pb.cell) ? +pb.cell : 8;
 
   const types = {};
   await Promise.all(d.types.map(async (t, i) => {
@@ -147,7 +148,7 @@ function coverBody(m) {
 export function layoutSheets(root, m) {
   const warn = [], W = m.paper.w, H = m.paper.h;
   const head = headColor(m.d);
-  root.innerHTML = `<style>.booklet { --sheet-w: ${W}mm; --sheet-h: ${H}mm; --sheet-m: ${MARGIN}mm; ${head ? `--head: ${head};` : ''} }</style>`;
+  root.innerHTML = `<style>.booklet { --sheet-w: ${W}mm; --sheet-h: ${H}mm; --sheet-m: ${MARGIN_Y}mm ${MARGIN}mm; ${head ? `--head: ${head};` : ''} }</style>`;
   const mark = seriesMark(m, 'rh-series');
   let sheet, body, n = 0;
   const newSheet = (cls = '') => {

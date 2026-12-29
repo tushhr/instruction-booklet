@@ -3,10 +3,11 @@
 // The form edits a full copy of the data (defaults filled in); only what differs from the defaults goes
 // into the link.
 
-import { encode, decode, readHash, hashOf } from './codec.js';
-import { DEFAULTS, TEMPLATES, puzzleTemplate, bookFromInstructions, SERIES, ORGANIZER, withDefaults } from './defaults.js';
+import { encode, decode, migrate, readHash, hashOf } from './codec.js';
+import { DEFAULTS, TEMPLATES, puzzleTemplate, SERIES, ORGANIZER, withDefaults } from './defaults.js';
 import { sheetsToPdf } from './sheetpdf.js';
 import { paperSize } from './puzzlebook.js';
+import { ensureIds, asNewContest, bookFromInstructions, compare } from './sync.js';
 import { latestCommit, REPOS, baseUrl } from './library.js';
 
 const $ = (id) => document.getElementById(id);
@@ -315,7 +316,7 @@ function typeOptions(cur) {
 function bookRow(p, i) {
   return `<div class="pbrow">${puzzleRow(p, i)}<div class="pblink">
     ${field('Penpa link', `puzzles.${i}.penpa`, { type: 'url', ph: 'Paste the full Penpa link' })}
-    ${field('Cell (mm)', `puzzles.${i}.cell`, { kind: 'num', type: 'number', ph: String(state.pb.cell ?? 10) })}</div></div>`;
+    ${field('Cell (mm)', `puzzles.${i}.cell`, { kind: 'num', type: 'number', ph: String(state.pb.cell ?? 8) })}</div></div>`;
 }
 
 function puzzleRow(p, i) {
@@ -428,7 +429,11 @@ function puzzlesPane() {
     <div id="puzzles">${state.puzzles.map(isBook() ? bookRow : puzzleRow).join('') || '<p class="emptytxt">No puzzles yet.</p>'}</div>
     <div class="adds"><button type="button" class="add" data-act="puz-add">+ Add puzzle</button>
       <span class="total">Total <b id="total">${total()}</b> points</span></div>
-    ${isBook() ? '' : `<div class="tobook"><button type="button" data-act="to-book">Make the puzzle booklet →</button>
+    ${isBook() ? (state.key ? `<div class="tobook"><button type="button" data-act="sync">Update from the instruction booklet…</button>
+      <span class="muted small">Paste its Share link. You see every change first, and your Penpa links stay.</span></div>` : '')
+      : state.key && readDraft('puzzles')?.key === state.key ? `<div class="tobook"><button type="button" data-act="to-book">Update the puzzle booklet →</button>
+      <span class="muted small">Opens it and shows what changed here since the last update.</span></div>`
+        : `<div class="tobook"><button type="button" data-act="to-book">Make the puzzle booklet →</button>
       <span class="muted small">Copies the contest, types, sizes and points. You only add each puzzle’s Penpa link.</span></div>`}`;
 }
 
@@ -458,7 +463,7 @@ function morePane() {
       ${listField('Thanks', 'credits.thanks', { ph: 'Rohan Rao, for the logo', add: 'Add a thank-you line', opt: true })}
       <div class="wide">${check('Penpa-edit by opt-pan; Penpa+ by Swaroop Guggilam', 'credits.penpa')}</div>
       <div class="f wide">
-        <div class="lock"> Booklet tool and example puzzles: Tushar Maheshwari · tushhr.github.io/instruction-booklet</div></div>
+        <div class="lock"> Booklet tool by Tushar Maheshwari · tushhr.github.io/instruction-booklet</div></div>
     </div>
     <h3>Extra pages</h3>
     <div id="blocks">${state.blocks.map(blockCard).join('')}</div>
@@ -473,8 +478,8 @@ function morePane() {
     <div class="grid">
     ${more('advanced', 'Paper size, other links, library versions', `
       ${select('Paper size', 'layout.paper', [['letter', 'Letter'], ['a4', 'A4']])}
-      ${field('Example grid size (px)', 'layout.fit', { kind: 'num', type: 'number', hint: 'The longer side of every example grid, outside clues included. 96 px = 1 inch. Not used when a cell size is set.' })}
-      ${field('Example cell size (mm)', 'layout.cell', { kind: 'num', type: 'number', opt: true, ph: 'Default', hint: 'The printed size of one cell in every example grid. Empty = all grids are drawn equally big. A type can have its own size in the Puzzle types tab.' })}
+      ${field('Example grid size (px)', 'layout.fit', { kind: 'num', type: 'number', hint: 'The longer side of every example grid, outside clues included. 96 px = 1 inch. Used only when the example cell size is 0.' })}
+      ${field('Example cell size (mm)', 'layout.cell', { kind: 'num', type: 'number', hint: 'The printed size of one cell in every example grid. 0 = all grids are drawn equally big. A type can have its own size in the Puzzle types tab.' })}
       ${field('FAQ link', 'links.faq', { type: 'url', wide: true })}
       ${field('Registration link', 'links.register', { type: 'url', wide: true })}
       ${field('Online solving FAQ', 'links.onlineFaq', { type: 'url', wide: true })}
@@ -759,9 +764,10 @@ const mode = () => $('right').querySelector('[data-mode="print"]').getAttribute(
 const viewerUrl = (params) => new URL('./' + hashOf(params), location.href).href;
 
 async function update(push = false) {
+  if (!isBook()) ensureIds(state);                   // before saving and sharing
   const data = toData();
   if (!isBlank(data)) { const k = KEYS[state.kind]; localStorage.setItem(k, JSON.stringify(data)); localStorage.setItem(k + '-at', String(Date.now())); }
-  const d = await encode(data);
+  const d = await encode(isBook() ? { ...data, base: undefined } : data);   // the preview does not need it
   lastD = d;
   $('saved').textContent = '✓ Saved';
   // A puzzle booklet is never put in the address: that would be a link to the contest puzzles.
@@ -934,7 +940,7 @@ async function okToReplace(what, kind = '') {
     // no link to come back with, so ask from the start screen too
     const old = readDraft('puzzles');
     if (!old) return true;
-    return ask(`${what}?\n\nYour last puzzle booklet${old.contest?.title ? ` (“${old.contest.title}”)` : ''}, with its puzzle links, will be replaced in this browser and cannot be brought back. Download its PDF first if you need it.`, { ok: 'Start new' });
+    return ask(`${what}?\n\nYour last puzzle booklet${old.contest?.title ? ` (“${old.contest.title}”)` : ''}, with its puzzle links, will be replaced in this browser and cannot be brought back. To keep it, open it and use File → Save file first.`, { ok: 'Start new' });
   }
   if (isBook()) return true;                        // the puzzle booklet keeps its own place
   const cur = toData();
@@ -950,31 +956,112 @@ async function pickTemplate(k, kind = '') {
   setState(kind ? puzzleTemplate(k) : structuredClone(t.data), true);
 }
 
-// The puzzle booklet of this contest.  The instruction booklet stays as it is, in its own place.
+// The puzzle booklet of this contest.  The instruction booklet stays as it is, in its own place.  When this browser
+// already has the puzzle booklet with the same key, that one is updated instead.
 async function makeBook() {
   if (isBook()) return;
   clearTimeout(timer);
   await update();                                    // the latest typing too, before leaving it
-  const data = bookFromInstructions(toData());
+  const ib = toData(), old = readDraft('puzzles');
+  if (old?.key === ib.key) { setState(old, true); setSec('puzzles'); await syncWith(ib); return; }
   if (!(await okToReplace('Make the puzzle booklet from this instruction booklet', 'puzzles'))) return;
-  setState(data, true);
+  setState(bookFromInstructions(ib), true);
   setSec('puzzles');
 }
 
-async function openLink() {
-  const link = await ask('Paste a booklet link (…#d=…)', { ok: 'Open', input: true, placeholder: 'https://…/instruction-booklet/#d=…' });
-  if (!link) return;
+// Asks for an instruction booklet link and reads it.  Null when cancelled or unreadable (already said).
+async function readLink(msg, ok) {
+  const link = await ask(msg, { ok, input: true, placeholder: 'https://…/instruction-booklet/#d=…' });
+  if (!link) return null;
   try {
     const h = readHash(link.slice(link.indexOf('#')));
     if (!h.d) throw new Error('there is no #d= part in it');
     const data = await decode(h.d);
     if (data.kind === 'puzzles') throw new Error('puzzle booklets are not opened from links');
-    if (!(await okToReplace('Open this booklet'))) return;
-    setState(data, true);
+    return data;
   } catch (e) {
     await ask('Could not read that link: ' + e.message, { ok: 'OK' });
+    return null;
   }
 }
+
+async function openLink() {
+  const data = await readLink('Paste a booklet link (…#d=…)', 'Open');
+  if (data && await okToReplace('Open this booklet')) setState(data, true);
+}
+
+async function newContest() {
+  if (isBook()) return;
+  const ok = await ask('Start a new contest from this booklet?\n\nEverything is copied, but it is no longer connected to the old puzzle booklet. This replaces the current booklet in this browser: copy its Share link first if you want to come back to it.', { ok: 'Start new' });
+  if (ok) setState(asNewContest(toData()), true);
+}
+
+// ---------- puzzle booklet: update from the instruction booklet ----------
+
+async function syncFromLink() {
+  if (!isBook()) return;
+  const ib = await readLink('Paste the Share link of the instruction booklet', 'Compare');
+  if (ib) await syncWith(ib);
+}
+
+async function syncWith(ib) {
+  let r;
+  try { r = compare(toData(), ib); } catch (e) { await ask(e.message, { ok: 'OK' }); return; }
+  const some = r.items.some((i) => i.state !== 'kept');
+  const choices = some ? await askChanges(r.items) : {};
+  if (!choices) return;
+  state = withDefaults(r.finish(choices));
+  renderForm();
+  await update();
+  if (!some) await ask('This puzzle booklet is up to date with the instruction booklet.', { ok: 'OK' });
+}
+
+// Shows every change; resolves to { id: 'ib' | 'pb' } for the conflicts, or null when cancelled.
+function askChanges(items) {
+  const d = $('sync'), of = (s) => items.filter((i) => i.state === s);
+  const note = (i) => (i.note ? `<p class="note">⚠ ${esc(i.note)}</p>` : '');
+  const list = (title, sub, xs, row) => (xs.length ? `<section><h3>${title} (${xs.length})</h3><p class="muted small">${sub}</p>${xs.map(row).join('')}</section>` : '');
+  $('sync-list').innerHTML =
+    list('Conflicts: choose one for each', 'These are different in the two booklets.', of('conflict'), (i) => `<fieldset><legend>${esc(i.label)}</legend>
+      <label><input type="radio" name="c${i.id}" value="ib" required><span><b>Instruction booklet</b> ${esc(i.ib)}</span></label>
+      <label><input type="radio" name="c${i.id}" value="pb"><span><b>Puzzle booklet</b> ${esc(i.pb)}</span></label>${note(i)}</fieldset>`)
+    + list('Will be updated', 'Changed only in the instruction booklet.', of('update'), (i) => `<div class="chg"><b>${esc(i.label)}</b><div>${i.pb ? `<del>${esc(i.pb)}</del> → ` : ''}<ins>${esc(i.ib)}</ins></div>${note(i)}</div>`)
+    + list('Stays as it is here', 'Changed only in this puzzle booklet.', of('kept'), (i) => `<div class="chg"><b>${esc(i.label)}</b><div>${esc(i.pb)} <span class="muted">(instruction booklet: ${esc(i.ib)})</span></div></div>`);
+  d.returnValue = '';
+  d.showModal();
+  $('sync-list').scrollTop = 0;
+  return new Promise((res) => d.addEventListener('close', () => {
+    if (d.returnValue !== 'ok') { res(null); return; }
+    res(Object.fromEntries(of('conflict').map((i) => [i.id, d.querySelector(`[name="c${i.id}"]:checked`)?.value])));
+  }, { once: true }));
+}
+
+// ---------- puzzle booklet: file ----------
+
+const fileName = () => (state.contest.title || 'puzzle-booklet').replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '-') || 'puzzle-booklet';
+
+function download(blob, name) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+function saveFile() {
+  if (isBook()) download(new Blob([JSON.stringify(toData(), null, 1)], { type: 'application/json' }), `${fileName()}.puzzles.json`);
+}
+
+async function openFile(file) {
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+    if (data?.kind !== 'puzzles' || ![data.types ?? [], data.puzzles ?? []].every((x) => Array.isArray(x) && x.every(isObj))) throw new Error('it is not a saved puzzle booklet');
+    migrate(data);
+  } catch (e) { await ask('Could not open that file: ' + (e instanceof SyntaxError ? 'it is not a saved puzzle booklet' : e.message), { ok: 'OK' }); return; }
+  if (!(await okToReplace('Open this puzzle booklet', 'puzzles'))) return;
+  setState(data, true);
+  setSec('puzzles');
+}
+$('book-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); });
 
 // ---------- header, menus, footer, credits ----------
 
@@ -1032,10 +1119,7 @@ async function bookPdf() {
     const win = $('preview').contentWindow, root = win.document.getElementById('booklet');
     if (!got.password) { win.focus(); win.print(); return; }
     const bytes = await sheetsToPdf(root, paperSize(state.pb), { password: got.password, onProgress: (i, n) => say(`Page ${i} / ${n}…`) });
-    const name = (state.contest.title || 'puzzle-booklet').replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '-') || 'puzzle-booklet';
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), download: `${name}.pdf` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    download(new Blob([bytes], { type: 'application/pdf' }), `${fileName()}.pdf`);
   } catch (e) { await ask('Could not make the PDF: ' + e.message, { ok: 'OK' }); }
   finally { got.password = ''; making = false; say('Download PDF'); }
 }
@@ -1100,6 +1184,10 @@ document.addEventListener('click', (e) => {
     case 'to-start': showStart(); return;
     case 'new-blank': pickTemplate('blank', isBook() ? 'puzzles' : ''); return;
     case 'to-book': makeBook(); return;
+    case 'new-contest': newContest(); return;
+    case 'sync': syncFromLink(); return;
+    case 'book-save': saveFile(); return;
+    case 'book-open': $('book-file').click(); return;
     case 'copy': copyLink(); return;
     case 'dl-pdf': window.open(viewerUrl({ d: lastD, mode: 'print', get: 'pdf' }), '_blank', 'noopener'); return;
     case 'dl-docx': window.open(viewerUrl({ d: lastD, mode: 'print', get: 'docx' }), '_blank', 'noopener'); return;
