@@ -14,6 +14,9 @@ The whole booklet lives in the link. Nothing is uploaded or stored anywhere: any
    as you type, and the checks under the form point out anything missing. On a phone, tap **Preview** to see it.
 3. **Share link** copies the booklet's link. Send it to people, or put it on your contest page.
 
+Optional things are **+** buttons, such as **+ Description** or **+ Qualifier**. Press one to add it, and **×** to take it
+off again. Whatever a booklet already uses is shown when you open it.
+
 **New** in the top bar starts another booklet or opens a booklet link. Your booklet is kept in this browser, so
 opening the editor again lets you continue it.
 
@@ -28,8 +31,8 @@ opening the editor again lets you continue it.
 **Download → PDF** is the one to use. **Download → Word** gives an editable `.docx`; use it only if you want to
 add something of your own (an extra front page, logos), since the layout can shift in Word.
 
-**Example size:** one cell of every example grid is 8 mm. To change it, use *Cell size* on a puzzle type, or
-*Example cell size* under **More → Advanced** for all types (0 = all grids are drawn equally big). Example and solution stand side by side when both fit, else one below the other; the cell size stays the same. Only a grid wider than the whole page (or phone screen) is made smaller.
+**Example size:** one cell of every example grid is 8 mm. To change it, use **+ Cell size** on a puzzle type, or
+**+ Example size** under **More** for all types (0 = all grids are drawn equally big). Example and solution stand side by side when both fit, else one below the other; the cell size stays the same. Only a grid wider than the whole page (or phone screen) is made smaller.
 
 ## Puzzle booklet
 

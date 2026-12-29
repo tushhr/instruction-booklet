@@ -25,7 +25,8 @@ let sec = 'contest';
 let scrollPreviewTo = 'cover';     // a booklet section to show in the preview on the next update
 let warnings = [];
 const typeOpen = new Map();        // type id -> open (true) / shut (false), when the user toggled it
-const moreOpen = new Set();        // open "More options" folds, by key
+const added = new Set();           // optional fields on the form, by key (see addable)
+const stash = new Map();           // what a removed field held, so adding it again brings it back
 
 // In-page replacement for confirm()/prompt().  Native dialogs block the whole page and some browsers
 // (Brave on macOS, notably after a <select> change) grey the page out without ever showing the dialog.
@@ -195,9 +196,58 @@ function colorField(label, p, { hint = '' } = {}) {
     </div></div>`;
 }
 
-// A fold whose open/shut state survives redraws.
-function more(key, summary, body) {
-  return `<details class="more" data-more="${key}"${moreOpen.has(key) ? ' open' : ''}><summary>${summary}</summary><div class="grid">${body}</div></details>`;
+// ---------- optional fields: "+ Name" adds one, × removes it ----------
+// An optional field is on the form only when the booklet uses it.  Each is { key, label, paths, body } or a switch
+// { key, label, path, on, off, text } that is applied by adding it.  auto: false = never shown by itself.
+
+const same = (a, b) => (empty(a) && empty(b)) || JSON.stringify(a) === JSON.stringify(b);
+// The value a path has when nobody changed it.  LMI links and branding belong to a series; without one they are empty.
+function usual(p) {
+  if (p === 'contest.series') return '';
+  if (!state.contest.series && p.startsWith('links.')) return '';
+  return getPath(DEFAULTS, p);
+}
+const changedPath = (p) => {
+  const v = getPath(state, p);
+  return !same(v, usual(p)) && !(p.startsWith('links.') && same(v, getPath(DEFAULTS, p)));
+};
+const isOn = (it) => added.has(it.key) || (it.paths ? it.auto !== false && it.paths.some(changedPath) : same(it.get ? it.get() : getPath(state, it.path), it.on));
+
+let offered = new Map();             // key -> item, as drawn last
+function addable(items, first = '') {
+  items = items.filter(Boolean);
+  for (const it of items) offered.set(it.key, it);
+  const on = items.filter(isOn), off = items.filter((it) => !on.includes(it));
+  on.forEach((it) => it.paths && added.add(it.key));      // an emptied field stays until its × is pressed
+  return `<div class="wide extras">
+    ${on.map((it) => `<div class="extra" data-extra="${it.key}"><div class="${it.paths ? 'grid' : 'switchtext'}">${it.paths ? it.body() : `✓ ${it.text}`}</div>
+      <button type="button" class="x" data-act="opt-del" data-key="${it.key}" title="Remove" aria-label="Remove ${esc(it.label)}">×</button></div>`).join('')}
+    ${off.length || first ? `<div class="pluses">${first}${off.map((it) => `<button type="button" class="plus" data-act="opt-add" data-key="${it.key}">+ ${esc(it.label)}</button>`).join('')}</div>` : ''}</div>`;
+}
+
+function optAdd(key) {
+  const it = offered.get(key);
+  if (it.paths) {
+    added.add(key);
+    const old = stash.get(key);
+    if (old) old.forEach((v, k) => { if (v !== undefined) setPath(state, it.paths[k], v); });
+    else it.start?.();
+  } else setPath(state, it.path, it.on);
+  renderForm(); changed();
+  const box = document.querySelector(`[data-extra="${key}"]`);
+  box?.scrollIntoView({ block: 'nearest' });
+  (box?.querySelector('input:not([hidden]), textarea, select') || box?.querySelector('button'))?.focus();
+}
+
+function optDel(key) {
+  const it = offered.get(key);
+  added.delete(key);
+  if (it.paths) {
+    stash.set(key, it.paths.map((p) => structuredClone(getPath(state, p))));
+    for (const p of it.paths) setPath(state, p, structuredClone(usual(p)));
+  } else setPath(state, it.path, it.off);
+  renderForm(); changed();
+  document.querySelector(`[data-act="opt-add"][data-key="${key}"]`)?.focus();
 }
 
 // ---------- types ----------
@@ -227,15 +277,20 @@ function sizesOf(id) {
 
 // Puzzle booklet: only the name, rule and key format matter; the grids come from each puzzle's own link.
 function bookTypeBody(t, i, isLib, note) {
-  return (isLib
+  const k = `t${typeId(t, i)}`;
+  const format = field('Answer key format', `types.${i}.keyFormat`, { ph: isLib ? 'Empty = the library text' : 'Leave empty for the usual digit key', wide: true });
+  return isLib
     ? `<label class="f wide">${head('Puzzle name', { hint: 'The rule and answer key format come from the library.' })}
         <div class="ac"><input data-ac="${i}" value="${esc(t.lib || '')}" autocomplete="off" spellcheck="false"
           placeholder='Type to search, e.g. "palin" or "akari"' role="combobox" aria-expanded="false" aria-autocomplete="list">
           <ul class="ac-list" role="listbox" hidden></ul></div></label>
-       ${area('Rule', `types.${i}.rule.text`, { rows: 3, opt: true, ph: 'Leave empty to use the library rule' })}`
+       ${addable([
+      { key: `${k}-rule`, label: 'Own rule text', paths: [`types.${i}.rule.text`], body: () => area('Rule', `types.${i}.rule.text`, { rows: 3, ph: 'Empty = the library rule' }) },
+      { key: `${k}-format`, label: 'Own answer key format', paths: [`types.${i}.keyFormat`], body: () => format },
+      note])}`
     : `${field('Puzzle name', `types.${i}.name`, { ph: 'Odd Even Sudoku', wide: true })}
-       ${area('Rule', `types.${i}.rule.text`, { rows: 4, ph: 'Place a digit from 1 to {n} into each empty cell…', hint: 'Use {n} for the largest digit, {box} for the box shape and {size} for the grid size. They are filled in from the puzzle sizes.' })}`)
-    + field('Answer key format', `types.${i}.keyFormat`, { ph: isLib ? 'Leave empty to use the library text' : 'Leave empty for the usual digit key', wide: true, opt: true }) + note;
+       ${area('Rule', `types.${i}.rule.text`, { rows: 4, ph: 'Place a digit from 1 to {n} into each empty cell…', hint: 'Use {n} for the largest digit, {box} for the box shape and {size} for the grid size. They are filled in from the puzzle sizes.' })}
+       ${format}${addable([note])}`;
 }
 
 function typeCard(t, i) {
@@ -246,17 +301,18 @@ function typeCard(t, i) {
   const shut = typeOpen.has(String(id)) ? !typeOpen.get(String(id)) : (isLib && !!t.lib && !bad.length);
   const meta = bad.length ? `⚠ ${bad.length} to check`
     : [isLib ? 'library' : 'custom', exampleSize(t), used.length ? used.join(', ') : 'not used yet'].filter(Boolean).join(', ');
-  const sizeTitle = `<label class="chk f wide"><input type="checkbox" data-bind="types.${i}.sizeInTitle" data-kind="bool"${(t.sizeInTitle ?? state.layout?.sizeInTitle) ? ' checked' : ''}>
-        Show the grid size in the title, e.g. (${esc(sizesOf(id) || '9x9')})</label>`;
-  // A custom rule is typed by hand, so a note under it is only shown when an older booklet has one.
-  const note = isLib || t.note ? field('Extra note under the rule', `types.${i}.note`, { wide: true, opt: true }) : '';
-  const cell = field('Cell size (mm)', `types.${i}.cell`, { kind: 'num', type: 'number', opt: true, ph: String(state.layout?.cell || 'Default'), hint: 'The printed size of one cell in the example and solution grids. Empty = the size set for all types under More → Advanced.' });
+  const k = `t${id}`, at = (f) => `types.${i}.${f}`;
+  const one = (f, label, body) => ({ key: `${k}-${f}`, label, paths: [at(f)], body });
+  const note = isLib || t.note ? one('note', 'Note under the rule', () => field('Note under the rule', at('note'), { wide: true })) : null;
+  const cell = one('cell', 'Cell size', () => field('Cell size (mm)', at('cell'), { kind: 'num', type: 'number', ph: String(state.layout?.cell || 'Default'), hint: 'The printed size of one cell in this type’s example and solution.' }));
+  const sizeTitle = { key: `${k}-size`, label: 'Grid size in title', path: at('sizeInTitle'), on: true, off: state.layout?.sizeInTitle ? false : undefined,
+    get: () => t.sizeInTitle ?? !!state.layout?.sizeInTitle, text: `The title shows the grid size, e.g. (${esc(sizesOf(id) || '9x9')})` };
   const body = isBook() ? bookTypeBody(t, i, isLib, note) : isLib
     ? `<label class="f wide">${head('Library puzzle', { hint: 'Rule, example, solution and answer key all come from the library.' })}
         <div class="ac"><input data-ac="${i}" value="${esc(t.lib || '')}" autocomplete="off" spellcheck="false"
           placeholder='Type to search, e.g. "palin" or "akari"' role="combobox" aria-expanded="false" aria-autocomplete="list">
           <ul class="ac-list" role="listbox" hidden></ul></div></label>
-       ${note}${cell}${sizeTitle}`
+       ${addable([note, cell, sizeTitle])}`
     : `${field('Name', `types.${i}.name`, { ph: 'Odd Even Sudoku', wide: true })}
        ${area('Rule', `types.${i}.rule.text`, {
       rows: 4, ph: 'Place a digit from 1 to {n} into each empty cell…',
@@ -270,20 +326,14 @@ function typeCard(t, i) {
       })}
        ${area('Answer key format', `types.${i}.keyFormat`, { rows: 2, ph: 'Enter all digits of each marked row or column…', hint: 'What solvers must type as their answer. Until you write it, the usual digit text is printed.' })}
        ${field('Answer key for the example', `types.${i}.answer`, { ph: '142365,615432', wide: true, hint: 'The answer of the example, as solvers would enter it. Put a comma between its parts. Printed under the format; the solution picture does not need it.' })}
-       ${note}${cell}${sizeTitle}
-       ${more(`type-${id}`, 'More options: separate solution, links, images…', `
-         ${field('Solution Penpa link', `types.${i}.solutionPenpa`, {
-        type: 'url', wide: true, opt: true,
-        hint: 'Only if the Penpa link above has no answer in Solution mode: a link of the <b>solved</b> example. The solution picture is made from it.'
-      })}
-         ${field('Short solve link', `types.${i}.solveLink`, {
-        type: 'url', ph: 'https://tinyurl.com/…', wide: true, opt: true,
-        hint: 'Printed as “Solve online”. A full Penpa link is too long to print, so without this only the words “Penpa link” show.'
-      })}
-         ${field('Solution link shown to solvers', `types.${i}.solutionLink`, { type: 'url', wide: true, opt: true, hint: 'Printed with the solution, for example a short link to it. Nothing is drawn from it.' })}
-         ${field('Example size', `types.${i}.exampleSize`, { ph: 'From Penpa', opt: true, hint: 'Read from the Penpa link. Type it, e.g. 6x6, only if that is wrong or the example is an uploaded image.' })}
-         ${imageField('Example image', `types.${i}.exampleImg`, { hint: 'For a type Penpa cannot draw. Used only when there is no Penpa link.' })}
-         ${imageField('Solution image', `types.${i}.solutionImg`, { hint: 'Only if you want your own picture instead of the one drawn from Penpa.' })}`)}`;
+       ${addable([
+      one('solutionPenpa', 'Separate solution', () => field('Solution Penpa link', at('solutionPenpa'), { type: 'url', wide: true, hint: 'Only if the Penpa link above has no answer in Solution mode: a link of the <b>solved</b> example. The solution picture is made from it.' })),
+      one('solveLink', 'Short solve link', () => field('Short solve link', at('solveLink'), { type: 'url', ph: 'https://tinyurl.com/…', wide: true, hint: 'Printed as “Solve online”. A full Penpa link is too long to print, so without this only the words “Penpa link” show.' })),
+      one('solutionLink', 'Solution link for solvers', () => field('Solution link shown to solvers', at('solutionLink'), { type: 'url', wide: true, hint: 'Printed with the solution. Nothing is drawn from it.' })),
+      one('exampleImg', 'Example image', () => imageField('Example image', at('exampleImg'), { opt: false, hint: 'For a type Penpa cannot draw. Used only when there is no Penpa link.' })),
+      one('solutionImg', 'Solution image', () => imageField('Solution image', at('solutionImg'), { opt: false, hint: 'Your own picture instead of the one drawn from Penpa.' })),
+      one('exampleSize', 'Example size', () => field('Example size', at('exampleSize'), { ph: '6x6', hint: 'Read from the Penpa link. Type it only if that is wrong or the example is an uploaded image.' })),
+      note, cell, sizeTitle])}`;
   return `<div class="item type${shut ? ' shut' : ''}" data-i="${i}">
     <div class="item-head" data-act="type-toggle" data-id="${esc(id)}">
       <span class="tid">${esc(id)}</span>
@@ -399,21 +449,33 @@ function contestPane() {
       ${seriesVal ? field('Episode', 'contest.ep', { kind: 'num', type: 'number', opt: true }) : '<span></span>'}
       <label class="f wide">${head('Contest link', { hint: 'Where solvers log in and submit answers. Any site. Shown on the cover and in the rules.' })}
         <input type="url" data-bind="links.submission" value="${esc(contestLink())}" placeholder="https://logicmastersindia.com/…"></label>
-      ${field('Discussion thread', 'links.thread', { kind: 'idnum', ph: 'Link, or an LMI topic number', wide: true, opt: true })}
-      ${area('Description', 'contest.description', { rows: 2, ph: 'One line about the contest', opt: true })}
-    </div>
-    <h3>Series and look</h3>
-    <div class="grid">
-      <label class="f">${head('Series', { hint: 'A series puts its logo or name on the cover and at the top of every page.' })}<select id="series">
-        <option value=""${seriesVal === '' ? ' selected' : ''}>None</option>
-        ${known.map((k) => `<option value="${k}"${seriesVal === k ? ' selected' : ''}>${esc(SERIES[k].name)}</option>`).join('')}
-        <option value="other"${seriesVal === 'other' ? ' selected' : ''}>Other…</option></select></label>
-      ${seriesVal === 'other' ? field('Series name', 'contest.seriesName', { ph: 'Name shown on the cover' }) : '<span></span>'}
-      ${imageField('Logo', 'contest.logo', { max: 900, hint: 'Shown on the cover and at the top of every page. Paste an image link or upload a file. Empty = the series logo (or its name, for a series without one).' })}
-      ${colorField('Heading colour', 'theme.heading', { hint: 'Page titles, section and puzzle headings, and the small labels. Default keeps them near-black.' })}
-      <div class="wide">${check('Show “Presented by Logic Masters India” on the cover', 'contest.showOrganizer')}</div>
+      ${addable([
+    seriesItem(seriesVal, known),
+    { key: 'thread', label: 'Discussion thread', paths: ['links.thread'], body: () => field('Discussion thread', 'links.thread', { kind: 'idnum', ph: 'Link, or an LMI topic number', wide: true }) },
+    { key: 'description', label: 'Description', paths: ['contest.description'], body: () => area('Description', 'contest.description', { rows: 2, ph: 'One line about the contest' }) },
+    { key: 'qualifier', label: 'Qualifier', paths: ['contest.qualifier'], body: () => field('Qualifier text', 'contest.qualifier.text', { ph: 'What this contest counts for, e.g. team selection', wide: true }) + field('Qualifier link', 'contest.qualifier.link', { type: 'url', wide: true }) },
+    ...lookItems('Shown on the cover and at the top of every page.'),
+    state.contest.series
+      ? { key: 'organizer', label: 'Hide “Presented by LMI”', path: 'contest.showOrganizer', on: false, off: true, text: '“Presented by Logic Masters India” is hidden' }
+      : { key: 'organizer', label: '“Presented by LMI”', path: 'contest.showOrganizer', on: true, off: false, text: '“Presented by Logic Masters India” is on the cover' }
+  ])}
     </div>`;
 }
+
+// The series picker, for both kinds of booklet.
+function seriesItem(cur, known) {
+  return { key: 'series', label: 'Series', paths: ['contest.series', 'contest.seriesName', 'contest.ep'], body: () => `
+      <label class="f">${head('Series', { hint: 'Puts its logo or name on the booklet.' })}<select id="series">
+        ${cur === '' ? '<option value="" selected>Choose…</option>' : ''}
+        ${known.map((k) => `<option value="${k}"${cur === k ? ' selected' : ''}>${esc(SERIES[k].name)}</option>`).join('')}
+        <option value="other"${cur === 'other' ? ' selected' : ''}>Other…</option></select></label>
+      ${cur === 'other' ? field('Series name', 'contest.seriesName', { ph: 'Name shown on the cover' }) : ''}` };
+}
+
+const lookItems = (where) => [
+  { key: 'logo', label: 'Own logo', paths: ['contest.logo'], body: () => imageField('Logo', 'contest.logo', { max: 900, opt: false, hint: `${where} Without it, the series logo or name is used.` }) },
+  { key: 'colour', label: 'Heading colour', paths: ['theme.heading'], body: () => colorField('Heading colour', 'theme.heading') }
+];
 
 function typesPane() {
   return `<p class="intro">One rule card per type. Pick one from the library, or make your own in Penpa.</p>
@@ -433,57 +495,49 @@ function puzzlesPane() {
       <span class="muted small">Paste its Share link. You see every change first, and your Penpa links stay.</span></div>` : '') : ''}`;
 }
 
+// The scoring and solving rules as they stand, in one line, so nobody has to open anything to check them.
+function rulesNow() {
+  const s = state.scoring, w = state.participation;
+  return [`Wrong attempts ${s.penalty.join(' / ')}%`, +s.bonus.perMin ? `${s.bonus.perMin} point${+s.bonus.perMin === 1 ? '' : 's'} per minute saved` : 'no time bonus',
+    w.paper && w.online ? 'paper and online solving' : w.paper ? 'paper solving only' : w.online ? 'online solving only' : 'no solving mode allowed'].join(', ');
+}
+
 function rulesPane() {
-  return `${seriesName() ? `<p class="intro">Filled in for ${esc(seriesName())}. Change these only if this contest is different.</p>` : ''}
-    <h3>Scoring</h3>
-    <div class="grid">
-      ${field('Wrong-attempt ladder (%)', 'scoring.penalty', { kind: 'nums', wide: true, hint: 'What a puzzle can still score after 1, 2, 3… wrong attempts.' })}
-      ${field('Bonus per minute saved', 'scoring.bonus.perMin', { kind: 'num', type: 'number', hint: '0 = no bonus.' })}
-      ${area('Ranking', 'scoring.ranking', { kind: 'lines', rows: 2, hint: 'One rule per line.' })}
-    </div>
-    <h3>Solving</h3>
-    <div class="grid">
-      <div class="wide">${check('Paper solving allowed', 'participation.paper')}</div>
-      <div class="wide">${check('Online solving (Penpa) allowed', 'participation.online')}</div>
-      ${field('Allowed tools', 'participation.tools', { wide: true })}
-      ${field('Puzzle booklet pages', 'contest.bookletPages', { kind: 'num', type: 'number', opt: true })}
-      ${field('Qualifier text', 'contest.qualifier.text', { ph: 'What this contest counts for, e.g. team selection', wide: true, opt: true })}
-      ${field('Qualifier link', 'contest.qualifier.link', { type: 'url', wide: true, opt: true })}
-    </div>`;
+  return `<div class="now"><b>Already in the booklet</b><span id="rules-now">${esc(rulesNow())}</span></div>
+    <p class="intro">Add something only if this contest is different.</p>
+    <div class="grid">${addable([
+    { key: 'penalty', label: 'Wrong-attempt scoring', paths: ['scoring.penalty'], body: () => field('Wrong-attempt ladder (%)', 'scoring.penalty', { kind: 'nums', wide: true, hint: 'What a puzzle can still score after 1, 2, 3… wrong attempts.' }) },
+    { key: 'bonus', label: 'Time bonus', paths: ['scoring.bonus.perMin'], body: () => field('Bonus per minute saved', 'scoring.bonus.perMin', { kind: 'num', type: 'number', hint: '0 = no bonus.' }) },
+    { key: 'ranking', label: 'Ranking', paths: ['scoring.ranking'], body: () => area('Ranking', 'scoring.ranking', { kind: 'lines', rows: 2, hint: 'One rule per line.' }) },
+    { key: 'tools', label: 'Allowed tools', paths: ['participation.tools'], body: () => field('Allowed tools', 'participation.tools', { wide: true }) },
+    { key: 'pages', label: 'Puzzle booklet pages', paths: ['contest.bookletPages'], body: () => field('Puzzle booklet pages', 'contest.bookletPages', { kind: 'num', type: 'number' }) },
+    { key: 'nopaper', label: 'No paper solving', path: 'participation.paper', on: false, off: true, text: 'Paper solving is not allowed' },
+    { key: 'noonline', label: 'No online solving', path: 'participation.online', on: false, off: true, text: 'Online solving (Penpa) is not allowed' }
+  ])}</div>`;
 }
 
 function morePane() {
+  const link = (key, label, p) => ({ key, label, paths: [p], body: () => field(label, p, { type: 'url', wide: true }) });
+  const list = (key, label, p, opts) => ({ key, label, paths: [p], start: () => setPath(state, p, ['']), body: () => listField(label, p, opts) });
   return `<h3>Credits</h3>
-    <div class="grid">
-      ${listField('Testers', 'credits.testers', { ph: 'Tester name', add: 'Add tester' })}
-      ${listField('Thanks', 'credits.thanks', { ph: 'Rohan Rao, for the logo', add: 'Add a thank-you line', opt: true })}
-      <div class="wide">${check('Penpa-edit by opt-pan; Penpa+ by Swaroop Guggilam', 'credits.penpa')}</div>
-      <div class="f wide">
-        <div class="lock"> Booklet tool by Tushar Maheshwari, tushhr.github.io/instruction-booklet</div></div>
-    </div>
-    <h3>Extra pages</h3>
+    <div class="grid">${addable([
+    list('testers', 'Testers', 'credits.testers', { ph: 'Tester name', add: 'Another tester' }),
+    list('thanks', 'Thanks', 'credits.thanks', { ph: 'Rohan Rao, for the logo', add: 'Another line' }),
+    { key: 'nopenpa', label: 'Hide the Penpa credit', path: 'credits.penpa', on: false, off: true, text: 'The Penpa credit line is hidden' }])}
+      <div class="f wide"><div class="lock"> Booklet tool by Tushar Maheshwari, tushhr.github.io/instruction-booklet</div></div></div>
+    <h3>Pages</h3>
     <div id="blocks">${state.blocks.map(blockCard).join('')}</div>
-    <div class="adds"><button type="button" class="add" data-act="block-add">+ Add a page (errata, welcome note…)</button></div>
-    <h3>Version</h3>
-    <div class="grid">
-      ${field('Version', 'version.n', { kind: 'num', type: 'number' })}
-      <span></span>
-      ${area('What changed', 'version.changes', { kind: 'lines', rows: 2, hint: 'One change per line.' })}
-    </div>
-    <h3>Advanced</h3>
-    <div class="grid">
-    ${more('advanced', 'Paper size, other links, library versions', `
-      ${select('Paper size', 'layout.paper', [['letter', 'Letter'], ['a4', 'A4']])}
-      ${field('Example grid size (px)', 'layout.fit', { kind: 'num', type: 'number', hint: 'The longer side of every example grid, outside clues included. 96 px = 1 inch. Used only when the example cell size is 0.' })}
-      ${field('Example cell size (mm)', 'layout.cell', { kind: 'num', type: 'number', hint: 'The printed size of one cell in every example grid. 0 = all grids are drawn equally big. A type can have its own size in the Puzzle types tab.' })}
-      ${field('FAQ link', 'links.faq', { type: 'url', wide: true })}
-      ${field('Registration link', 'links.register', { type: 'url', wide: true })}
-      ${field('Online solving FAQ', 'links.onlineFaq', { type: 'url', wide: true })}
-      ${field('Sudoku library version', 'lib.sudoku')}
-      ${field('Puzzle library version', 'lib.puzzle')}
-      <div class="f wide"><span>${tip('Do this before publishing, so the booklet never changes when the libraries change.')}</span>
-        <button type="button" data-act="pin" style="align-self:flex-start">Pin libraries to their latest version</button></div>`)}
-    </div>`;
+    <div class="grid">${addable([
+    { key: 'version', label: 'What changed', paths: ['version.n', 'version.changes'], body: () => field('Version', 'version.n', { kind: 'num', type: 'number' }) + area('What changed', 'version.changes', { kind: 'lines', rows: 2, hint: 'One change per line.' }) },
+    { key: 'paper', label: 'Paper size', paths: ['layout.paper'], body: () => select('Paper size', 'layout.paper', [['letter', 'Letter'], ['a4', 'A4']]) },
+    { key: 'cells', label: 'Example size', paths: ['layout.cell', 'layout.fit'], body: () => field('Example cell size (mm)', 'layout.cell', { kind: 'num', type: 'number', hint: 'The printed size of one cell in every example. 0 = all grids are drawn equally big.' })
+      + (+state.layout.cell ? '' : field('Example grid size (px)', 'layout.fit', { kind: 'num', type: 'number', hint: 'The longer side of every example grid. 96 px = 1 inch.' })) }],
+    '<button type="button" class="plus" data-act="block-add">+ Extra page</button>')}</div>
+    <h3>Links and library</h3>
+    <div class="grid">${addable([
+    link('faq', 'FAQ link', 'links.faq'), link('register', 'Registration link', 'links.register'), link('onlineFaq', 'Online solving FAQ', 'links.onlineFaq'),
+    { key: 'lib', label: 'Library versions', auto: false, paths: ['lib.sudoku', 'lib.puzzle'], body: () => `${field('Sudoku library version', 'lib.sudoku')}${field('Puzzle library version', 'lib.puzzle')}
+      <div class="f wide"><button type="button" data-act="pin" style="align-self:flex-start">Pin libraries to their latest version</button></div>` }])}</div>`;
 }
 
 function bookContestPane() {
@@ -491,14 +545,9 @@ function bookContestPane() {
   const cur = c.seriesName ? 'other' : known.includes(c.series) ? c.series : c.series ? 'other' : '';
   return `<div class="grid">
       ${field('Title', 'contest.title', { ph: 'Classics 2027', wide: true })}
-      <label class="f">${head('Series', { hint: 'Its logo is printed at the foot of every page.' })}<select id="series">
-        <option value=""${cur === '' ? ' selected' : ''}>None</option>
-        ${known.map((k) => `<option value="${k}"${cur === k ? ' selected' : ''}>${esc(SERIES[k].name)}</option>`).join('')}
-        <option value="other"${cur === 'other' ? ' selected' : ''}>Other…</option></select></label>
-      ${cur === 'other' ? field('Series name', 'contest.seriesName') : cur ? field('Episode', 'contest.ep', { kind: 'num', type: 'number', opt: true }) : '<span></span>'}
       ${field('Duration (minutes)', 'contest.duration', { kind: 'num', type: 'number', ph: '60', hint: 'Printed on the cover, if there is one.' })}
-      ${imageField('Logo', 'contest.logo', { max: 900, hint: 'Empty = the series logo.' })}
-      ${colorField('Heading colour', 'theme.heading')}
+      ${cur ? field('Episode', 'contest.ep', { kind: 'num', type: 'number', opt: true }) : '<span></span>'}
+      ${addable([seriesItem(cur, known), ...lookItems('Printed at the foot of every page.')])}
     </div>`;
 }
 
@@ -523,6 +572,7 @@ function pagePane() {
 const PANES = { page: pagePane, contest: contestPane, types: typesPane, puzzles: puzzlesPane, rules: rulesPane, more: morePane };
 
 function renderForm() {
+  offered = new Map();
   const scroll = $('scroll').scrollTop;
   $('form').innerHTML = (sec === 'contest' && isBook() ? bookContestPane : PANES[sec])();
   document.body.classList.toggle('kind-puzzles', isBook());
@@ -598,6 +648,7 @@ function onInput(e) {
     if (q && !q.text && !q.link) state.contest.qualifier = null;
   }
   if (p === 'pb.paper') renderForm();
+  if ($('rules-now')) $('rules-now').textContent = rulesNow();
   if (/^contest\.(title|ep|seriesName)$/.test(p)) renderHeader();
   if (/^types\.\d+\.(name|lib)$/.test(p) || /^puzzles\.\d+\.type$/.test(p)) refreshTypeLabels();
   if (/^puzzles\.\d+\.pts$/.test(p)) $('total').textContent = total();
@@ -626,6 +677,7 @@ function formAction(act, b, e) {
   }
   if (act === 'type-add') {
     const id = nextTypeId();
+    for (const k of [...added, ...stash.keys()]) if (k.startsWith(`t${id}-`)) { added.delete(k); stash.delete(k); }
     state.types.push(b.dataset.src === 'lib' ? { id, lib: '' } : { id, name: '', rule: { text: '' }, penpa: '' });
     typeOpen.set(String(id), true);
     // a new type in a puzzle booklet is there for a puzzle: add that too
@@ -669,6 +721,8 @@ function formAction(act, b, e) {
   if (act === 'puz-del') state.puzzles.splice(i, 1);
   if (act === 'block-add') state.blocks.push({ after: 'rules', title: '', md: '' });
   if (act === 'block-del') state.blocks.splice(i, 1);
+  if (act === 'opt-add') { optAdd(b.dataset.key); return; }
+  if (act === 'opt-del') { optDel(b.dataset.key); return; }
   if (act === 'pin') { pin(b); return; }
   if (act === 'img-up') { b.nextElementSibling.click(); return; }
   if (act === 'img-del') setPath(state, b.dataset.path, undefined);
@@ -784,7 +838,7 @@ async function update(push = false) {
 
 function setState(raw, push = false) {
   state = withDefaults(structuredClone(raw || {}));
-  typeOpen.clear(); moreOpen.clear(); warnings = [];
+  typeOpen.clear(); added.clear(); stash.clear(); warnings = [];
   sec = 'contest';
   scrollPreviewTo = 'cover';
   showApp();
@@ -1198,6 +1252,7 @@ document.addEventListener('click', (e) => {
     case 'goto':
       document.body.classList.remove('pv-open');
       $('checks').classList.remove('open');
+      if (/^Library /.test(b.parentElement.textContent)) added.add('lib');
       setSec(b.dataset.sec); return;
   }
   if ($('form').contains(b)) formAction(act, b, e);
@@ -1216,10 +1271,6 @@ $('form').addEventListener('change', (e) => {
   if (e.target.matches('select, input[type=checkbox], input[type=date], input[type=file]')) onInput(e);
   if (e.target.matches('input[type=color]')) renderForm();   // mark the matching ready colour, if any
 });
-$('form').addEventListener('toggle', (e) => {
-  const k = e.target.dataset?.more;
-  if (k) e.target.open ? moreOpen.add(k) : moreOpen.delete(k);
-}, true);
 setupDrag();
 
 $('form').addEventListener('keydown', (e) => {
