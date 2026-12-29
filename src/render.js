@@ -69,12 +69,43 @@ function cover(m) {
 
 // Page 2, as in the WSC booklets: the round's facts in boxes, every puzzle with its points, then how wrong
 // submissions lower them.
-const LONG_TABLE = 20;          // more puzzles than this: two tables side by side, so the page still holds them
+// The list always takes the same space (.plist in ib.css), in the same letter size, so the page looks alike for any
+// number of puzzles.  A line closes each run of one type; rows and the space around the lines share the room.
+const LIST_H = 540, TBD_H = 28, ROW = 30, MIN_ROW = 21;       // px
+const LONG_TABLE = 22;          // more puzzles than this: two tables side by side
+
+// Rows next to each other with the same type.
+function runsOf(rows) {
+  const out = [];
+  for (const r of rows) {
+    const last = out[out.length - 1];
+    if (last && String(last[0].type) === String(r.type)) last.push(r); else out.push([r]);
+  }
+  return out;
+}
+
+// Two columns: break between two types, as near the middle as possible; in the middle of a type if that is too uneven.
+function splitRows(rows) {
+  const half = Math.ceil(rows.length / 2);
+  let n = 0, at = half, best = 3;
+  for (const g of runsOf(rows)) { n += g.length; if (Math.abs(n - half) < best && n < rows.length) { best = Math.abs(n - half); at = n; } }
+  return Math.max(at, rows.length - at) > LONG_TABLE ? [rows.slice(0, half), rows.slice(half)] : [rows.slice(0, at), rows.slice(at)];
+}
+
+// The most room around the lines that still leaves good rows.
+function rowSpace(columns, height) {
+  const fit = (pad) => Math.min(ROW, ...columns.map((rows) => Math.floor((height - runsOf(rows).length * (2 * pad + 1)) / (rows.length || 1))));
+  for (const [min, least] of [[24, 4], [22, 3], [MIN_ROW, 3], [MIN_ROW, 0]]) {
+    for (let pad = 8; pad >= least; pad--) if (fit(pad) >= min) return { pad, row: fit(pad) };
+  }
+  return { pad: 0, row: MIN_ROW };
+}
 
 function glance(m) {
   const b = +m.d.scoring.bonus.perMin || 0, noun = m.sudoku ? 'Sudoku' : 'Puzzle';
-  const long = m.count > LONG_TABLE, half = Math.ceil(m.rows.length / 2);
-  const table = (rows) => `<table class="points${long ? ' long' : ''}"><tbody>${rows.map((r) => `<tr><td>${esc(r.no)}. ${esc(r.name)}</td><td>${esc(r.size || '')}</td><td class="num">${esc(r.pts)}</td></tr>`).join('')}</tbody></table>`;
+  const columns = m.count > LONG_TABLE ? splitRows(m.rows) : [m.rows];
+  const height = LIST_H - (m.pointsTBD ? TBD_H : 0), { pad, row } = rowSpace(columns, height);
+  const table = (rows) => `<table class="points">${runsOf(rows).map((g) => `<tbody>${g.map((r) => `<tr><td>${esc(r.no)}. ${esc(r.name)}</td><td>${esc(r.size || '')}</td><td class="num">${esc(r.pts)}</td></tr>`).join('')}</tbody>`).join('')}</table>`;
   const nth = (n) => n + ((n % 100 > 10 && n % 100 < 14) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   // The attempt that scores this much: one more than the wrong ones before it.  A closing 0% holds from there on.
   const step = (r, i, all) => `${nth(r.after + 1)} attempt${i === all.length - 1 && r.pct === 0 ? ' onwards' : ''}`;
@@ -83,8 +114,8 @@ function glance(m) {
     ${runningHead(m)}
     <h2>Puzzles and points</h2>
     <table class="facts"><tbody><tr>${facts.map((f) => `<td>${esc(f)}</td>`).join('')}</tr></tbody></table>
-    ${long ? `<div class="ptables">${table(m.rows.slice(0, half))}${table(m.rows.slice(half))}</div>` : table(m.rows)}
-    ${m.pointsTBD ? '<p class="muted small">x: points not announced yet.</p>' : ''}
+    <div class="plist${columns.length > 1 ? ' ptables' : ''}" style="--list: ${height}px; --row: ${row}px; --pad: ${pad}px">${columns.map(table).join('')}</div>
+    ${m.pointsTBD ? '<p class="tbd muted small">x: points not announced yet.</p>' : ''}
     ${b > 0 ? `<p class="bonus">${esc(b)}x Bonus: ${esc(b)} ${b === 1 ? 'point' : 'points'} for every minute saved, counted to the second, if everything is correct.</p>` : ''}
     <div class="reduce">
       <h3>Instant Grading</h3>
