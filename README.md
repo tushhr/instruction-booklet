@@ -36,7 +36,7 @@ add something of your own (an extra front page, logos), since the layout can shi
 The start page makes two kinds of booklet. A **puzzle booklet** holds the contest puzzles themselves and is only ever
 a PDF. It has no link: it stays in the browser it was made in, or in a file you save.
 
-- **From an instruction booklet:** *Make the puzzle booklet* in its **Puzzles** section (also under **New**) copies the
+- **From an instruction booklet:** *Make the puzzle booklet* in the top bar (also under **New**) copies the
   contest, types, sizes and points, so only the puzzle links are left to add. The instruction booklet is not changed.
 - **Keeping it in step:** the two share a key. After changing the instruction booklet, use **File → Update from the
   instruction booklet** in the puzzle booklet and paste the new Share link. It lists every change first, and asks which

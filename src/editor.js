@@ -430,11 +430,7 @@ function puzzlesPane() {
     <div class="adds"><button type="button" class="add" data-act="puz-add">+ Add puzzle</button>
       <span class="total">Total <b id="total">${total()}</b> points</span></div>
     ${isBook() ? (state.key ? `<div class="tobook"><button type="button" data-act="sync">Update from the instruction booklet…</button>
-      <span class="muted small">Paste its Share link. You see every change first, and your Penpa links stay.</span></div>` : '')
-      : state.key && readDraft('puzzles')?.key === state.key ? `<div class="tobook"><button type="button" data-act="to-book">Update the puzzle booklet →</button>
-      <span class="muted small">Opens it and shows what changed here since the last update.</span></div>`
-        : `<div class="tobook"><button type="button" data-act="to-book">Make the puzzle booklet →</button>
-      <span class="muted small">Copies the contest, types, sizes and points. You only add each puzzle’s Penpa link.</span></div>`}`;
+      <span class="muted small">Paste its Share link. You see every change first, and your Penpa links stay.</span></div>` : '') : ''}`;
 }
 
 function rulesPane() {
@@ -541,6 +537,10 @@ function renderHeader() {
   const s = seriesName();
   setMode(mode());
   $('h-series').textContent = (s ? `· ${s}${c.ep ? ' #' + c.ep : ''}` : '') + (isBook() ? ' · Puzzle booklet' : '');
+  const made = !isBook() && state.key && readDraft('puzzles')?.key === state.key;    // this contest already has one
+  $('to-book').textContent = made ? 'Update the puzzle booklet' : 'Make the puzzle booklet';
+  $('to-book').title = made ? 'Opens it and shows what changed here since the last update.'
+    : 'Copies the contest, types, sizes and points. You only add each puzzle’s Penpa link.';
 }
 
 // Puzzle type dropdowns and labels follow type names without redrawing the form (keeps focus).
