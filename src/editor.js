@@ -306,8 +306,10 @@ function typeCard(t, i) {
   const one = (f, label, body) => ({ key: `${k}-${f}`, label, paths: [at(f)], body });
   const note = isLib || t.note ? one('note', 'Note under the rule', () => field('Note under the rule', at('note'), { wide: true })) : null;
   const cell = one('cell', 'Cell size', () => field('Cell size (mm)', at('cell'), { kind: 'num', type: 'number', ph: String(state.layout?.cell || 'Default'), hint: 'The printed size of one cell in this type’s example and solution.' }));
-  const sizeTitle = { key: `${k}-size`, label: 'Grid size in title', path: at('sizeInTitle'), on: true, off: state.layout?.sizeInTitle ? false : undefined,
-    get: () => t.sizeInTitle ?? !!state.layout?.sizeInTitle, text: `The title shows the grid size, e.g. (${esc(sizesOf(id) || '9x9')})` };
+  const sizeTitle = {
+    key: `${k}-size`, label: 'Grid size in title', path: at('sizeInTitle'), on: true, off: state.layout?.sizeInTitle ? false : undefined,
+    get: () => t.sizeInTitle ?? !!state.layout?.sizeInTitle, text: `The title shows the grid size, e.g. (${esc(sizesOf(id) || '9x9')})`
+  };
   const body = isBook() ? bookTypeBody(t, i, isLib, note) : isLib
     ? `<label class="f wide">${head('Library puzzle', { hint: 'Rule, example, solution and answer key all come from the library.' })}
         <div class="ac"><input data-ac="${i}" value="${esc(t.lib || '')}" autocomplete="off" spellcheck="false"
@@ -328,13 +330,13 @@ function typeCard(t, i) {
        ${area('Answer key format', `types.${i}.keyFormat`, { rows: 2, ph: 'Enter all digits of each marked row or column…', hint: 'What solvers must type as their answer. Until you write it, the usual digit text is printed.' })}
        ${field('Answer key for the example', `types.${i}.answer`, { ph: '142365,615432', wide: true, hint: 'The answer of the example, as solvers would enter it. Put a comma between its parts. Printed under the format; the solution picture does not need it.' })}
        ${addable([
-      one('solutionPenpa', 'Separate solution', () => field('Solution Penpa link', at('solutionPenpa'), { type: 'url', wide: true, hint: 'Only if the Penpa link above has no answer in Solution mode: a link of the <b>solved</b> example. The solution picture is made from it.' })),
-      one('solveLink', 'Short solve link', () => field('Short solve link', at('solveLink'), { type: 'url', ph: 'https://tinyurl.com/…', wide: true, hint: 'Printed as “Solve online”. A full Penpa link is too long to print, so without this only the words “Penpa link” show.' })),
-      one('solutionLink', 'Solution link for solvers', () => field('Solution link shown to solvers', at('solutionLink'), { type: 'url', wide: true, hint: 'Printed with the solution. Nothing is drawn from it.' })),
-      one('exampleImg', 'Example image', () => imageField('Example image', at('exampleImg'), { opt: false, hint: 'For a type Penpa cannot draw. Used only when there is no Penpa link.' })),
-      one('solutionImg', 'Solution image', () => imageField('Solution image', at('solutionImg'), { opt: false, hint: 'Your own picture instead of the one drawn from Penpa.' })),
-      one('exampleSize', 'Example size', () => field('Example size', at('exampleSize'), { ph: '6x6', hint: 'Read from the Penpa link. Type it only if that is wrong or the example is an uploaded image.' })),
-      note, cell, sizeTitle])}`;
+        one('solutionPenpa', 'Separate solution', () => field('Solution Penpa link', at('solutionPenpa'), { type: 'url', wide: true, hint: 'Only if the Penpa link above has no answer in Solution mode: a link of the <b>solved</b> example. The solution picture is made from it.' })),
+        one('solveLink', 'Short solve link', () => field('Short solve link', at('solveLink'), { type: 'url', ph: 'https://tinyurl.com/…', wide: true, hint: 'Printed as “Solve online”. A full Penpa link is too long to print, so without this only the words “Penpa link” show.' })),
+        one('solutionLink', 'Solution link for solvers', () => field('Solution link shown to solvers', at('solutionLink'), { type: 'url', wide: true, hint: 'Printed with the solution. Nothing is drawn from it.' })),
+        one('exampleImg', 'Example image', () => imageField('Example image', at('exampleImg'), { opt: false, hint: 'For a type Penpa cannot draw. Used only when there is no Penpa link.' })),
+        one('solutionImg', 'Solution image', () => imageField('Solution image', at('solutionImg'), { opt: false, hint: 'Your own picture instead of the one drawn from Penpa.' })),
+        one('exampleSize', 'Example size', () => field('Example size', at('exampleSize'), { ph: '6x6', hint: 'Read from the Penpa link. Type it only if that is wrong or the example is an uploaded image.' })),
+        note, cell, sizeTitle])}`;
   return `<div class="item type${shut ? ' shut' : ''}" data-i="${i}">
     <div class="item-head" data-act="type-toggle" data-id="${esc(id)}">
       <span class="tid">${esc(id)}</span>
@@ -465,12 +467,14 @@ function contestPane() {
 
 // The series picker, for both kinds of booklet.
 function seriesItem(cur, known) {
-  return { key: 'series', label: 'Series', paths: ['contest.series', 'contest.seriesName', 'contest.ep'], body: () => `
+  return {
+    key: 'series', label: 'Series', paths: ['contest.series', 'contest.seriesName', 'contest.ep'], body: () => `
       <label class="f">${head('Series', { hint: 'Puts its logo or name on the booklet.' })}<select id="series">
         ${cur === '' ? '<option value="" selected>Choose…</option>' : ''}
         ${known.map((k) => `<option value="${k}"${cur === k ? ' selected' : ''}>${esc(SERIES[k].name)}</option>`).join('')}
         <option value="other"${cur === 'other' ? ' selected' : ''}>Other…</option></select></label>
-      ${cur === 'other' ? field('Series name', 'contest.seriesName', { ph: 'Name shown on the cover' }) : ''}` };
+      ${cur === 'other' ? field('Series name', 'contest.seriesName', { ph: 'Name shown on the cover' }) : ''}`
+  };
 }
 
 const lookItems = (where) => [
@@ -500,7 +504,7 @@ function puzzlesPane() {
 function rulesNow() {
   const s = state.scoring, w = state.participation;
   return [`Wrong attempts ${s.penalty.join(' / ')}%`, +s.bonus.perMin ? `${s.bonus.perMin} point${+s.bonus.perMin === 1 ? '' : 's'} per minute saved` : 'no time bonus',
-    w.paper && w.online ? 'paper and online solving' : w.paper ? 'paper solving only' : w.online ? 'online solving only' : 'no solving mode allowed'].join(', ');
+  w.paper && w.online ? 'paper and online solving' : w.paper ? 'paper solving only' : w.online ? 'online solving only' : 'no solving mode allowed'].join(', ');
 }
 
 function rulesPane() {
@@ -529,15 +533,18 @@ function morePane() {
     <h3>Pages</h3>
     <div id="blocks">${state.blocks.map(blockCard).join('')}</div>
     <div class="grid">${addable([
-    { key: 'version', label: 'What changed', paths: ['version.n', 'version.changes'], body: () => field('Version', 'version.n', { kind: 'num', type: 'number' }) + area('What changed', 'version.changes', { kind: 'lines', rows: 2, hint: 'One change per line.' }) },
-    { key: 'paper', label: 'Paper size', paths: ['layout.paper'], body: () => select('Paper size', 'layout.paper', [['letter', 'Letter'], ['a4', 'A4']]) },
-    { key: 'cells', label: 'Example size', paths: ['layout.cell', 'layout.fit'], body: () => field('Example cell size (mm)', 'layout.cell', { kind: 'num', type: 'number', hint: 'The printed size of one cell in every example. 0 = all grids are drawn equally big.' })
-      + (+state.layout.cell ? '' : field('Example grid size (px)', 'layout.fit', { kind: 'num', type: 'number', hint: 'The longer side of every example grid. 96 px = 1 inch.' })) }],
-    '<button type="button" class="plus" data-act="block-add">+ Extra page</button>')}</div>
+      { key: 'version', label: 'What changed', paths: ['version.n', 'version.changes'], body: () => field('Version', 'version.n', { kind: 'num', type: 'number' }) + area('What changed', 'version.changes', { kind: 'lines', rows: 2, hint: 'One change per line.' }) },
+      { key: 'paper', label: 'Paper size', paths: ['layout.paper'], body: () => select('Paper size', 'layout.paper', [['letter', 'Letter'], ['a4', 'A4']]) },
+      {
+        key: 'cells', label: 'Example size', paths: ['layout.cell', 'layout.fit'], body: () => field('Example cell size (mm)', 'layout.cell', { kind: 'num', type: 'number', hint: 'The printed size of one cell in every example. 0 = all grids are drawn equally big.' })
+          + (+state.layout.cell ? '' : field('Example grid size (px)', 'layout.fit', { kind: 'num', type: 'number', hint: 'The longer side of every example grid. 96 px = 1 inch.' }))
+      }],
+      '<button type="button" class="plus" data-act="block-add">+ Extra page</button>')}</div>
     <h3>Links and library</h3>
     <div class="grid">${addable([
-    link('faq', 'FAQ link', 'links.faq'), link('register', 'Registration link', 'links.register'), link('onlineFaq', 'Online solving FAQ', 'links.onlineFaq'),
-    { key: 'lib', label: 'Library versions', auto: false, paths: ['lib.sudoku', 'lib.puzzle'], body: () => `${field('Sudoku library version', 'lib.sudoku')}${field('Puzzle library version', 'lib.puzzle')}
+        link('faq', 'FAQ link', 'links.faq'), link('register', 'Registration link', 'links.register'), link('onlineFaq', 'Online solving FAQ', 'links.onlineFaq'),
+        {
+          key: 'lib', label: 'Library versions', auto: false, paths: ['lib.sudoku', 'lib.puzzle'], body: () => `${field('Sudoku library version', 'lib.sudoku')}${field('Puzzle library version', 'lib.puzzle')}
       <div class="f wide"><button type="button" data-act="pin" style="align-self:flex-start">Pin libraries to their latest version</button></div>` }])}</div>`;
 }
 

@@ -40,30 +40,53 @@ export function seriesMark(m, cls) {
   return `<span class="${cls}">${esc(m.seriesName)}</span>`;
 }
 
-// Every page but the cover ends with this line (the cover has its own).  On paper the browser prints it
-// at the foot of every sheet instead (app.js, @page), so this one is screen-only.
-export const footText = (m) => `Instructions Booklet, Version ${m.d.version.n}`;
-const pageFoot = (m) => `<footer class="pagefoot"><div><em>Instructions Booklet</em><span>Version ${esc(m.d.version.n)}</span></div></footer>`;
+// The round's own name: "Puzzle Ramayan 2027 - Classics" -> "Classics".  The logo, year and round number already
+// stand beside it in the running head, so they are dropped from the front of the title.
+export function roundName(title, { seriesName, year, ep }) {
+  const known = [seriesName, year, ep && `Round ${ep}`].filter(Boolean).map((x) => String(x).toLowerCase());
+  let rest = String(title || '').trim();
+  for (let hit = true; hit;) {
+    hit = false;
+    for (const k of known) {
+      if (!rest.toLowerCase().startsWith(k) || /^[\p{L}\p{N}]/u.test(rest.slice(k.length))) continue;
+      rest = rest.slice(k.length).replace(/^[\s,:–—-]+/, '');
+      hit = true;
+    }
+  }
+  return rest;
+}
 
+// "2027 Round 1" and "Classics".  The year is the contest's; any part that is not filled in is left out.
+function roundParts(m) {
+  const c = m.d.contest, year = /^\d{4}/.exec(c.start || c.end || '')?.[0];
+  return { round: [year, c.ep && `Round ${c.ep}`].filter(Boolean).join(' '), name: roundName(c.title, { seriesName: m.seriesName, year, ep: c.ep }) };
+}
+
+// On every page but the cover: the series logo, then "2027 Round 1 - Classics".
 function runningHead(m) {
-  const c = m.d.contest;
+  const { round, name } = roundParts(m);
   return `<header class="runhead">
-    <div class="rh-left">${seriesMark(m, 'rh-series')}
-      ${c.ep ? `<span class="rh-ep">Round ${esc(c.ep)}</span>` : ''}</div>
-    <span class="rh-title">${esc(c.title)}</span>
+    <div class="rh-left">${seriesMark(m, 'rh-series')}</div>
+    <span class="rh-title">${esc([round, name].filter(Boolean).join(' - '))}</span>
   </header>`;
 }
 
 function cover(m) {
   const c = m.d.contest, L = m.links, O = m.organizer;
   const links = [['Submission page', L.submission], ['Discussion thread', L.thread], ['FAQ', L.faq], ['Registration', L.register]].filter(([, h]) => h);
+  // Sudoku Mahabharat and Puzzle Ramayan: the year joins the round on the line, and the title is the round's own name
+  // (the logo already says the series).  A title with nothing else in it stays whole.
+  const own = ['SM', 'PR'].includes(c.series) && !c.seriesName, parts = roundParts(m);
+  const line = own ? parts.round : c.ep && `Round ${c.ep}`, title = (own && parts.name) || c.title;
+  // Hidden for now, may come back: the words beside the organiser's logo.  To restore, put this after the <img> in
+  // .org below (and make the image decorative again: alt="" aria-hidden="true").
+  // <div><span class="eyebrow">Presented by</span><span class="org-name">${esc(O.name)}</span></div>
   return `<section class="page cover" id="cover">
-    ${O ? `<div class="org">${O.logo ? `<img src="${esc(O.logo)}" alt="" aria-hidden="true">` : ''}
-      <div><span class="eyebrow">Presented by</span><span class="org-name">${esc(O.name)}</span></div></div>` : ''}
+    ${O?.logo ? `<div class="org"><img src="${esc(O.logo)}" alt="${esc(O.name)}"></div>` : ''}
     <div class="cover-mid">
     ${seriesMark(m, 'series-name') ? `<div class="series">${seriesMark(m, 'series-name')}</div>` : ''}
-    ${c.ep ? `<div class="ep-rule"><span>Round ${esc(c.ep)}</span></div>` : ''}
-    <h1>${esc(c.title)}</h1>
+    ${line ? `<div class="ep-rule"><span>${esc(line)}</span></div>` : ''}
+    <h1>${esc(title)}</h1>
     ${c.authors.length ? `<p class="by">by ${esc(list(c.authors))}</p>` : ''}
     ${m.dates ? `<p class="dates">${esc(m.dates)}</p>` : ''}
     ${c.description ? `<p class="desc">${esc(c.description)}</p>` : ''}
@@ -72,7 +95,6 @@ function cover(m) {
     <div class="links">
       ${links.length ? `<div class="label">Important links</div>
       <dl>${links.map(([t, h]) => `<dt>${t}</dt><dd>${ext(h)}</dd>`).join('')}</dl>` : ''}
-      <div class="cover-foot"><em>Instructions Booklet</em><span>Version ${esc(m.d.version.n)}</span></div>
     </div>
   </section>`;
 }
@@ -119,8 +141,8 @@ function glance(m) {
   const nth = (n) => n + ((n % 100 > 10 && n % 100 < 14) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   // The attempt that scores this much: one more than the wrong ones before it.  A closing 0% holds from there on.
   const step = (r, i, all) => `${nth(r.after + 1)} attempt${i === all.length - 1 && r.pct === 0 ? ' onwards' : ''}`;
-  const facts = [`${m.count} ${noun}${m.count === 1 ? '' : 's'}`, `${m.total} Points`, `${m.d.contest.duration} Minutes`, b > 0 && `${b}x Bonus`].filter(Boolean);
-  return `<section class="page glance" id="glance">
+  const facts = [`${m.count} ${noun}${m.count === 1 ? '' : 's'}`, `${m.d.contest.duration} Minutes`, `${m.total} Points`];
+  return `<section class="page glance${columns.length > 1 ? ' wide' : ''}" id="glance">
     ${runningHead(m)}
     <h2>Puzzles and points</h2>
     <table class="facts"><tbody><tr>${facts.map((f) => `<td>${esc(f)}</td>`).join('')}</tr></tbody></table>
@@ -132,7 +154,6 @@ function glance(m) {
       <p>Upon submitting any puzzle, you will get a confirmation if the submission is correct or not. You can keep submitting after a mistake, but the maximum points you can get for that puzzle reduce as shown below.</p>
       <table class="ladder"><tbody><tr>${m.penaltyRows.map((r, i, all) => `<td><b>${r.pct}%</b> <small>${step(r, i, all)}</small></td>`).join('')}</tr></tbody></table>
     </div>
-    ${pageFoot(m)}
   </section>`;
 }
 
@@ -170,7 +191,6 @@ function rules(m) {
   ])}
       ${d.version.changes.length ? part(`Version ${esc(d.version.n)}`, d.version.changes.map(esc)) : ''}
     </div>
-    ${pageFoot(m)}
   </section>`;
 }
 
@@ -202,7 +222,6 @@ function puzzlesSection(m) {
   return `<section class="page puzzles" id="puzzles">
     ${runningHead(m)}
     ${m.types.map((t) => card(m, t)).join('')}
-    ${pageFoot(m)}
   </section>`;
 }
 
@@ -213,10 +232,10 @@ export function paginate(root) {
   if (!first) return;
   const cards = [...first.querySelectorAll(':scope > .card')];
   const px = (v) => parseFloat(v) || 0;
-  const s = getComputedStyle(first), foot = first.querySelector(':scope > .pagefoot');
+  const s = getComputedStyle(first), SLACK = 8;         // px, so a full sheet on screen never spills over on paper
   const top = first.querySelector(':scope > .runhead').getBoundingClientRect();
   const k = first.offsetWidth ? first.getBoundingClientRect().width / first.offsetWidth : 1;   // zoomed to fit?
-  const room = px(s.minHeight) - px(s.paddingTop) - px(s.paddingBottom) - (top.height + foot.getBoundingClientRect().height) / k;
+  const room = px(s.minHeight) - px(s.paddingTop) - px(s.paddingBottom) - top.height / k - SLACK;
   if (room < 200) return;                              // phone: no sheets, one long page
   const need = cards.map((c) => c.getBoundingClientRect().height / k + px(getComputedStyle(c).marginTop));
   let page = first, used = 0;
@@ -224,18 +243,18 @@ export function paginate(root) {
     if (used && used + need[i] > room) {
       const next = first.cloneNode(false);
       next.removeAttribute('id');
-      next.append(first.querySelector(':scope > .runhead').cloneNode(true), foot.cloneNode(true));
+      next.append(first.querySelector(':scope > .runhead').cloneNode(true));
       page.after(next);
       page = next; used = 0;
     }
-    if (page !== first) page.lastElementChild.before(c);
+    if (page !== first) page.append(c);
     used += need[i];
   });
 }
 
 function blocks(m, after) {
   return m.d.blocks.filter((b) => (b.after || 'rules') === after)
-    .map((b) => `<section class="page block">${runningHead(m)}${b.title ? `<h2>${esc(b.title)}</h2>` : ''}<div class="md">${md(b.md)}</div>${pageFoot(m)}</section>`).join('');
+    .map((b) => `<section class="page block">${runningHead(m)}${b.title ? `<h2>${esc(b.title)}</h2>` : ''}<div class="md">${md(b.md)}</div></section>`).join('');
 }
 
 // Optional heading colour (theme.heading): page titles, section and card headings, the line under a card heading

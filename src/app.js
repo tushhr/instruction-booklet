@@ -2,7 +2,7 @@
 
 import { decode, readHash, hashOf } from './codec.js';
 import { build } from './derive.js';
-import { renderBooklet, paginate, footText } from './render.js';
+import { renderBooklet, paginate } from './render.js';
 import { setupEmbed } from './embed.js';
 import { buildPuzzleBook, layoutSheets } from './puzzlebook.js';
 
@@ -45,14 +45,11 @@ function applyMode(h) {
   fitPages();
 }
 
-// Paper size, and the foot line printed on every sheet but the first (the cover has its own).
-function setPaper(paper, foot = '') {
+// Paper size.
+function setPaper(paper) {
   let st = $('paper-style');
   if (!st) { st = document.createElement('style'); st.id = 'paper-style'; document.head.appendChild(st); }
-  const q = JSON.stringify(foot);   // a CSS string: same quoting rules for " and \
-  st.textContent = `@media print { @page { size: ${paper === 'a4' ? 'A4' : 'letter'};
-    @bottom-left { vertical-align: bottom; padding-bottom: 0.3in; content: ${q}; font: italic 9pt Roboto, Arial, sans-serif; color: #5a5a5a; } }
-    @page :first { @bottom-left { content: none; } } }`;
+  st.textContent = `@media print { @page { size: ${paper === 'a4' ? 'A4' : 'letter'}; } }`;
   document.documentElement.style.setProperty('--page-w', paper === 'a4' ? '210mm' : '8.5in');
   document.documentElement.style.setProperty('--page-h', paper === 'a4' ? '297mm' : '11in');
   fitPages();
@@ -61,7 +58,7 @@ function setPaper(paper, foot = '') {
 // Puzzle booklet: the sheet is the whole paper; its margins and foot are drawn inside it.
 function setSheetPaper({ w, h }) {
   setPaper('a4');
-  $('paper-style').textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } } }`;
+  $('paper-style').textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; } }`;
   document.documentElement.style.setProperty('--page-w', `${w}mm`);
   document.documentElement.style.setProperty('--page-h', `${h}mm`);
 }
@@ -102,7 +99,7 @@ async function show() {
     const c = model.d.contest;
     document.title = [model.seriesName, c.ep ? `Round ${c.ep}` : '', c.title].filter(Boolean).join(', ') + (book ? ', Puzzle Booklet' : ', Instructions Booklet');
     $('bar-title').textContent = [model.seriesName, c.title].filter(Boolean).join(', ');
-    if (book) setSheetPaper(model.paper); else setPaper(model.d.layout.paper, footText(model));
+    if (book) setSheetPaper(model.paper); else setPaper(model.d.layout.paper);
     $('booklet').innerHTML = book ? '' : renderBooklet(model);
     $('booklet').hidden = false;
     setStatus('');

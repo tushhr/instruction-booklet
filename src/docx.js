@@ -177,8 +177,14 @@ async function layoutTable(cells, widths, maxW, cols, middle = false) {
     new D.Paragraph({ spacing: { after: 60 }, children: [] })];
 }
 
-async function dataTable(el, maxW) {
+async function dataTable(el, fullW) {
+  // A table narrower than its surroundings on screen is just as narrow, and centred, in Word.
   const trs = [...el.querySelectorAll('tr')];
+  const edge = trs[0]?.children.length ? [trs[0].firstElementChild, trs[0].lastElementChild].map((c) => c.getBoundingClientRect()) : null;
+  const ps = css(el.parentElement), k = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;   // zoomed to fit?
+  const around = el.parentElement.getBoundingClientRect().width / k - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+  const share = edge && around > 0 ? (edge[1].right - edge[0].left) / k / around : 1;
+  const maxW = share < 0.95 ? fullW * share : fullW;
   const cols = Math.max(...trs.map((tr) => tr.children.length));
   const firstRow = trs[0] ? [...trs[0].children].map((c) => c.getBoundingClientRect().width || 1) : [];
   const total = firstRow.reduce((a, b) => a + b, 0) || 1;
@@ -196,7 +202,7 @@ async function dataTable(el, maxW) {
     rows.push(new D.TableRow({ children: cells, tableHeader: tr.parentElement.tagName === 'THEAD', cantSplit: true }));
   }
   return [new D.Table({ rows, columnWidths: tw, width: { size: tw.reduce((a, b) => a + b, 0), type: D.WidthType.DXA }, layout: D.TableLayoutType.FIXED,
-    borders: { top: line('1C1C1C'), bottom: line('1C1C1C'), left: line('1C1C1C'), right: line('1C1C1C'), insideHorizontal: line('D6D6D6'), insideVertical: NOB() } }),
+    borders: { top: line('1C1C1C'), bottom: line('1C1C1C'), left: line('1C1C1C'), right: line('1C1C1C'), insideHorizontal: line('D6D6D6'), insideVertical: NOB() }, alignment: maxW < fullW ? D.AlignmentType.CENTER : undefined }),
   new D.Paragraph({ spacing: { after: 80 }, children: [] })];
 }
 
@@ -266,8 +272,8 @@ export async function bookletToDocx(root, { paper = 'letter', title = 'Instructi
   olCount = 0;
   const a4 = paper === 'a4';
   const page = { width: a4 ? 11906 : 12240, height: a4 ? 16838 : 15840 };
-  // 432 = 0.3in on every side.  Word moves the text below the running head; the foot sits in the bottom 0.6in, 0.3in from the edge.
-  const margin = { top: 432, bottom: 864, left: 432, right: 432, header: 432, footer: 432 };
+  // 525 = 35px at the top, 432 = 0.3in on the other sides.  Word moves the text below the running head.
+  const margin = { top: 525, bottom: 432, left: 432, right: 432, header: 525, footer: 432 };
   const maxW = (page.width - margin.left - margin.right) / PX;
 
   const pages = [...root.querySelectorAll(':scope > .page')].filter(shown);
@@ -275,17 +281,11 @@ export async function bookletToDocx(root, { paper = 'letter', title = 'Instructi
   for (const pg of pages) {
     const rh = pg.querySelector(':scope > .runhead');
     const header = rh ? new D.Header({ children: [await flexLine(rh, maxW)] }) : new D.Header({ children: [new D.Paragraph('')] });
-    // Foot: "Instructions Booklet, Version N" on the left (not on the cover, which has its own), page number right.
-    const foot = pg.querySelector(':scope > .pagefoot');
-    const small = { size: 18, color: '5A5A5A', font: 'Calibri' };
-    const footer = new D.Footer({ children: [new D.Paragraph({ tabStops: [{ type: D.TabStopType.RIGHT, position: Math.round(maxW * PX) }],
-      children: [...(foot ? [new D.TextRun({ text: [...foot.querySelectorAll('div > *')].map((x) => x.textContent).join(', '), italics: true, ...small })] : []),
-        new D.TextRun({ children: ['\t', D.PageNumber.CURRENT], ...small })] })] });
     const children = [];
-    for (const k of pg.children) if (k !== foot) children.push(...await blocks(k, maxW));
+    for (const k of pg.children) children.push(...await blocks(k, maxW));
     sections.push({
       properties: { page: { size: page, margin }, titlePage: false },
-      headers: { default: header }, footers: { default: footer },
+      headers: { default: header },
       children: children.length ? children : [new D.Paragraph('')]
     });
   }
