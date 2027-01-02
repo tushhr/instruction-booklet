@@ -209,12 +209,20 @@ a.url {
 .org {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 14px;
   text-align: left;
 }
 .org img {
+  display: block;
   height: 44px;
   width: auto;
+}
+/* what this document is, opposite the organiser's logo (on the right even without one) */
+.doc-kind {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--head);
 }
 .org div {
   display: flex;
@@ -735,6 +743,7 @@ body.mode-print .page {
   .mode-view .org img {
     height: 34px;
   }
+  .mode-view .doc-kind,
   .mode-view .org-name {
     font-size: 15px;
   }

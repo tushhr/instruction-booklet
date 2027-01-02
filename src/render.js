@@ -82,7 +82,7 @@ function cover(m) {
   // .org below (and make the image decorative again: alt="" aria-hidden="true").
   // <div><span class="eyebrow">Presented by</span><span class="org-name">${esc(O.name)}</span></div>
   return `<section class="page cover" id="cover">
-    ${O?.logo ? `<div class="org"><img src="${esc(O.logo)}" alt="${esc(O.name)}"></div>` : ''}
+    <div class="org"><span>${O?.logo ? `<img src="${esc(O.logo)}" alt="${esc(O.name)}">` : ''}</span><span class="doc-kind">Instructions Booklet</span></div>
     <div class="cover-mid">
     ${seriesMark(m, 'series-name') ? `<div class="series">${seriesMark(m, 'series-name')}</div>` : ''}
     ${line ? `<div class="ep-rule"><span>${esc(line)}</span></div>` : ''}
