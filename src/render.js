@@ -6,6 +6,16 @@ const ext = (href, text) => (href ? `<a href="${esc(href)}" target="_blank" rel=
 const url = (href) => (href ? `<a class="url" href="${esc(href)}" target="_blank" rel="noopener">${esc(href.replace(/^https?:\/\//, ''))}</a>` : '');
 const list = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 
+// [1, 2, 3, 5] -> "1-3, 5"
+export function numberRange(nos) {
+  const runs = [];
+  for (const n of nos) {
+    const r = runs[runs.length - 1];
+    if (r && +n === +r[1] + 1) r[1] = n; else runs.push([n, n]);
+  }
+  return runs.map(([a, b]) => (a === b ? `${a ?? '?'}` : `${a}-${b}`)).join(', ');
+}
+
 // Tiny markdown for free blocks: ## heading, - bullets, **bold**, *italic*, [text](url), blank line = paragraph.
 function md(text) {
   const inline = (s) => esc(s)
@@ -39,7 +49,7 @@ function runningHead(m) {
   const c = m.d.contest;
   return `<header class="runhead">
     <div class="rh-left">${seriesMark(m, 'rh-series')}
-      ${c.ep ? `<span class="rh-ep">Episode ${esc(c.ep)}</span>` : ''}</div>
+      ${c.ep ? `<span class="rh-ep">Round ${esc(c.ep)}</span>` : ''}</div>
     <span class="rh-title">${esc(c.title)}</span>
   </header>`;
 }
@@ -52,7 +62,7 @@ function cover(m) {
       <div><span class="eyebrow">Presented by</span><span class="org-name">${esc(O.name)}</span></div></div>` : ''}
     <div class="cover-mid">
     ${seriesMark(m, 'series-name') ? `<div class="series">${seriesMark(m, 'series-name')}</div>` : ''}
-    ${c.ep ? `<div class="ep-rule"><span>Episode ${esc(c.ep)}</span></div>` : ''}
+    ${c.ep ? `<div class="ep-rule"><span>Round ${esc(c.ep)}</span></div>` : ''}
     <h1>${esc(c.title)}</h1>
     ${c.authors.length ? `<p class="by">by ${esc(list(c.authors))}</p>` : ''}
     ${m.dates ? `<p class="dates">${esc(m.dates)}</p>` : ''}
@@ -174,7 +184,7 @@ function card(m, t) {
   const pts = t.points.length ? `${t.points.join(' + ')} ${t.points.length === 1 && t.points[0] === 1 ? 'point' : 'points'}` : '';
   const style = [t.fit && `--fit: ${t.fit.toFixed(1)}px`, t.gridW && `--grid-w: ${Math.ceil(t.gridW)}px`].filter(Boolean).join('; ');
   return `<article class="card" id="type-${esc(t.id)}"${style ? ` style="${style}"` : ''}>
-    <header><span class="nums">${esc(nums.join(', ') || '–')}</span><h3>${esc(t.title)}</h3><span class="pts">${esc(pts)}</span></header>
+    <header><span class="nums">${esc(numberRange(nums) || '–')}</span><h3>${esc(t.title)}</h3><span class="pts">${esc(pts)}</span></header>
     <p class="rule">${esc(t.rule)}${t.ruleNote ? ` <span class="rule-note">${esc(t.ruleNote)}</span>` : ''}</p>
     ${t.note ? `<p class="tnote">${esc(t.note)}</p>` : ''}
     <p class="fmt"><strong>Answer key format:</strong> ${esc(t.keyFormat)}</p>

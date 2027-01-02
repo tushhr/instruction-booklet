@@ -204,8 +204,8 @@ const BLANK_TEMPLATE = {
 // key -> { label, data }; the editor lists them in this order.
 export const TEMPLATES = {
   blank: { label: 'Blank (any contest, no LMI branding)', data: BLANK_TEMPLATE },
-  SM: { label: 'Sudoku Mahabharat episode', data: SM_TEMPLATE },
-  PR: { label: 'Puzzle Ramayan episode', data: PR_TEMPLATE },
+  SM: { label: 'Sudoku Mahabharat round', data: SM_TEMPLATE },
+  PR: { label: 'Puzzle Ramayan round', data: PR_TEMPLATE },
   IPC: { label: 'Indian Puzzle Championship', data: IPC_TEMPLATE },
   ISC: { label: 'Indian Sudoku Championship', data: ISC_TEMPLATE },
   monthly: { label: 'Monthly contest', data: MONTHLY_TEMPLATE }

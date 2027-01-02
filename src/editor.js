@@ -7,6 +7,7 @@ import { encode, decode, migrate, readHash, hashOf } from './codec.js';
 import { DEFAULTS, TEMPLATES, puzzleTemplate, SERIES, ORGANIZER, withDefaults } from './defaults.js';
 import { sheetsToPdf } from './sheetpdf.js';
 import { paperSize } from './puzzlebook.js';
+import { numberRange } from './render.js';
 import { ensureIds, asNewContest, bookFromInstructions, compare } from './sync.js';
 import { latestCommit, REPOS, baseUrl } from './library.js';
 
@@ -296,11 +297,11 @@ function bookTypeBody(t, i, isLib, note) {
 function typeCard(t, i) {
   const isLib = 'lib' in t;
   const id = typeId(t, i);
-  const used = state.puzzles.filter((p) => String(p.type) === String(id)).map((p) => '#' + p.no);
+  const used = state.puzzles.filter((p) => String(p.type) === String(id)).map((p) => p.no).sort((a, b) => a - b);
   const bad = typeWarnings(id);
   const shut = typeOpen.has(String(id)) ? !typeOpen.get(String(id)) : (isLib && !!t.lib && !bad.length);
   const meta = bad.length ? `⚠ ${bad.length} to check`
-    : [isLib ? 'library' : 'custom', exampleSize(t), used.length ? used.join(', ') : 'not used yet'].filter(Boolean).join(', ');
+    : [isLib ? 'library' : 'custom', exampleSize(t), used.length ? numberRange(used).replace(/^|, /g, '$&#') : 'not used yet'].filter(Boolean).join(', ');
   const k = `t${id}`, at = (f) => `types.${i}.${f}`;
   const one = (f, label, body) => ({ key: `${k}-${f}`, label, paths: [at(f)], body });
   const note = isLib || t.note ? one('note', 'Note under the rule', () => field('Note under the rule', at('note'), { wide: true })) : null;
@@ -446,7 +447,7 @@ function contestPane() {
       ${field('Starts', 'contest.start', { type: 'date' })}
       ${field('Ends', 'contest.end', { type: 'date', min: c.start, hint: 'Same day or later than the start.' })}
       ${field('Duration (minutes)', 'contest.duration', { kind: 'num', type: 'number', ph: '60' })}
-      ${seriesVal ? field('Episode', 'contest.ep', { kind: 'num', type: 'number', opt: true }) : '<span></span>'}
+      ${seriesVal ? field('Round', 'contest.ep', { kind: 'num', type: 'number', opt: true }) : '<span></span>'}
       <label class="f wide">${head('Contest link', { hint: 'Where solvers log in and submit answers. Any site. Shown on the cover and in the rules.' })}
         <input type="url" data-bind="links.submission" value="${esc(contestLink())}" placeholder="https://logicmastersindia.com/…"></label>
       ${addable([
@@ -546,7 +547,7 @@ function bookContestPane() {
   return `<div class="grid">
       ${field('Title', 'contest.title', { ph: 'Classics 2027', wide: true })}
       ${field('Duration (minutes)', 'contest.duration', { kind: 'num', type: 'number', ph: '60', hint: 'Printed on the cover, if there is one.' })}
-      ${cur ? field('Episode', 'contest.ep', { kind: 'num', type: 'number', opt: true }) : '<span></span>'}
+      ${cur ? field('Round', 'contest.ep', { kind: 'num', type: 'number', opt: true }) : '<span></span>'}
       ${addable([seriesItem(cur, known), ...lookItems('Printed at the foot of every page.')])}
     </div>`;
 }
@@ -934,7 +935,7 @@ function acHide(input) {
 
 // ---------- start screen ----------
 
-const CARD_SUB = { SM: 'Episode', PR: 'Episode', IPC: 'Championship round', ISC: 'Championship round', monthly: 'LMI monthly contest', blank: 'Any contest, no LMI branding' };
+const CARD_SUB = { SM: 'Round', PR: 'Round', IPC: 'Championship round', ISC: 'Championship round', monthly: 'LMI monthly contest', blank: 'Any contest, no LMI branding' };
 
 function renderCards() {
   $('cards').innerHTML = cardsHtml('');

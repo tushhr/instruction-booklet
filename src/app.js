@@ -100,7 +100,7 @@ async function show() {
     }
     if (h.d !== lastData) return;                      // a newer link came in while drawing
     const c = model.d.contest;
-    document.title = [model.seriesName, c.ep ? `Ep ${c.ep}` : '', c.title].filter(Boolean).join(', ') + (book ? ', Puzzle Booklet' : ', Instructions Booklet');
+    document.title = [model.seriesName, c.ep ? `Round ${c.ep}` : '', c.title].filter(Boolean).join(', ') + (book ? ', Puzzle Booklet' : ', Instructions Booklet');
     $('bar-title').textContent = [model.seriesName, c.title].filter(Boolean).join(', ');
     if (book) setSheetPaper(model.paper); else setPaper(model.d.layout.paper, footText(model));
     $('booklet').innerHTML = book ? '' : renderBooklet(model);

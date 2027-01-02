@@ -7,7 +7,7 @@ import { loadEntry, DIGIT_KEY } from './library.js';
 import { fill, parseSize } from './rules.js';
 import { render as penpaRender, scaleSvg } from './penpa.js';
 import { brand, isX } from './derive.js';
-import { esc, seriesMark, headColor } from './render.js';
+import { esc, seriesMark, headColor, numberRange } from './render.js';
 
 const PX = 96 / 25.4;                                  // CSS px per mm
 export const PAPERS = { a4: [210, 297], letter: [215.9, 279.4], a3: [297, 420] };
@@ -30,16 +30,6 @@ export function groupPuzzles(puzzles) {
     else out.push({ type: p.type, puzzles: [p] });
   }
   return out;
-}
-
-// [1, 2, 3, 5] -> "1-3, 5"
-export function numberRange(nos) {
-  const runs = [];
-  for (const n of nos) {
-    const r = runs[runs.length - 1];
-    if (r && +n === +r[1] + 1) r[1] = n; else runs.push([n, n]);
-  }
-  return runs.map(([a, b]) => (a === b ? `${a ?? '?'}` : `${a}-${b}`)).join(', ');
 }
 
 // Many puzzles worth the same: "4 points each" instead of a long sum.
@@ -134,7 +124,7 @@ function coverBody(m) {
   const tables = [];
   for (let i = 0; i < rows.length; i += per) tables.push(table(rows.slice(i, i + per), i + per >= rows.length));
   return `<div class="pb-cover">
-    ${m.seriesName ? `<p class="pb-series">${esc(m.seriesName)}${c.ep ? `, Episode ${esc(c.ep)}` : ''}</p>` : ''}
+    ${m.seriesName ? `<p class="pb-series">${esc(m.seriesName)}${c.ep ? `, Round ${esc(c.ep)}` : ''}</p>` : ''}
     <h1>${esc(c.title || 'Untitled booklet')}</h1>
     <p class="pb-facts">${m.count} ${noun[m.count === 1 ? 0 : 1]}. ${esc(c.duration)} minutes. ${esc(m.total)} points.</p>
     <div class="pb-name"><span>Name</span><span></span></div>

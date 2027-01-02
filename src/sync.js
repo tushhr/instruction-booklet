@@ -5,7 +5,7 @@
 
 import { withDefaults, SERIES, bookPages } from './defaults.js';
 
-const CONTEST = [['title', 'Title'], ['series', 'Series'], ['seriesName', 'Series name'], ['ep', 'Episode'], ['duration', 'Duration'], ['logo', 'Logo']];
+const CONTEST = [['title', 'Title'], ['series', 'Series'], ['seriesName', 'Series name'], ['ep', 'Round'], ['duration', 'Duration'], ['logo', 'Logo']];
 const TYPE = [['name', 'name'], ['rule', 'rule'], ['keyFormat', 'answer key format'], ['note', 'note']];
 const PUZZLE = [['no', 'number'], ['type', 'type'], ['size', 'size'], ['pts', 'points']];
 
